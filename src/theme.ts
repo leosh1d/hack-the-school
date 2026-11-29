@@ -6,6 +6,27 @@ const config = defineConfig({
     body: { bg: 'catalog.canvas', color: 'catalog.ink' },
   },
   theme: {
+    keyframes: {
+      'navigator-search-lift': {
+        '0%, 100%': { scale: '1' },
+        '69%': { scale: '1 1.026' },
+      },
+      'navigator-plan-pop': {
+        '0%, 100%': { scale: '1' },
+        '40%': { scale: '1.05' },
+      },
+      'navigator-plan-particle': {
+        '0%': {
+          opacity: 0,
+          transform: 'translate(calc(-50% + var(--plan-x) * 0.42), calc(-50% + var(--plan-y) * 0.42)) scale(0.5)',
+        },
+        '23%': { opacity: 0.85 },
+        '100%': {
+          opacity: 0,
+          transform: 'translate(calc(-50% + var(--plan-x)), calc(-50% + var(--plan-y))) scale(0.7)',
+        },
+      },
+    },
     layerStyles: {
       catalogSurface: {
         value: { bg: 'catalog.surface', borderWidth: '1px', borderColor: 'catalog.border', borderRadius: 'xl' },

@@ -1,10 +1,19 @@
-import { Button, Flex, Heading, Link, Stack, Text, chakra } from '@chakra-ui/react'
-import { useId, useRef, type PointerEvent } from 'react'
+import { Box, Button, Flex, Heading, Link, Stack, Text, chakra } from '@chakra-ui/react'
+import { useId, useRef, useState, type PointerEvent } from 'react'
 import { announcementUrl, type StudentEvent } from './studentEvents.ts'
 import {
   campaignScheduleUrl, reasonForContext, usesStarterProfile,
   type CourseChoice, type EventProgress, type NavigatorCourse, type NavigatorState,
 } from './studentNavigator.ts'
+
+const planParticles = [
+  ['-44px', '-30px', 'hse.400'],
+  ['-23px', '-42px', 'gsb.400'],
+  ['0px', '-43px', 'hse.500'],
+  ['25px', '-40px', 'hse.400'],
+  ['44px', '-32px', 'gsb.400'],
+  ['32px', '32px', 'hse.400'],
+] as const
 
 export function Campaign({ state, courses, onChoice }: {
   state: NavigatorState
@@ -59,6 +68,8 @@ export function EventTile({ event, state, onStatus }: {
 }) {
   const headingId = useId()
   const planned = state.events[event.id] === 'planned'
+  const [justPlanned, setJustPlanned] = useState(false)
+  const animatePlan = planned && justPlanned
   const reason = reasonForContext(event, state)
 
   return (
@@ -74,16 +85,37 @@ export function EventTile({ event, state, onStatus }: {
         <Text>{event.location}</Text>
       </Flex>
       <Text>{event.description}</Text>
-      <Stack gap="1" fontSize="sm">
-        <Text fontWeight="semibold" color="hse.fg">Почему полезно</Text>
+      <Stack gap="1" fontSize="sm" bg="hse.50" borderStartWidth="2px" borderColor="hse.200" borderRadius="lg" px="3" py="2">
+        <Heading as="h4" size="sm" fontWeight="semibold" color="hse.fg">Почему полезно</Heading>
         <Text>{event.benefit}</Text>
+        {'preparation' in event && (
+          <Stack gap="1" mt="1" pt="2" borderTopWidth="1px" borderColor="hse.200" color="catalog.muted">
+            <Heading as="h4" size="sm" fontWeight="semibold">Что подучить</Heading>
+            <Text>{event.preparation}</Text>
+          </Stack>
+        )}
       </Stack>
       {reason && <Text color="catalog.muted" fontSize="sm">По твоим интересам · {reason}</Text>}
       <Flex gap="2" wrap="wrap" mt="auto" pt="1">
         <Button type="button" minH="11" size="sm" variant={planned ? 'ghost' : 'outline'} borderColor="catalog.border"
-          bg={planned ? 'hse.50' : undefined} borderRadius="full" colorPalette="hse"
-          aria-pressed={planned} onClick={() => onStatus(planned ? undefined : 'planned')}
-        >{planned ? 'Убрать из планов' : 'Планирую'}</Button>
+          bg={planned ? 'hse.50' : undefined} borderRadius="full" colorPalette="hse" position="relative"
+          aria-pressed={planned} onClick={() => {
+            setJustPlanned(!planned)
+            onStatus(planned ? undefined : 'planned')
+          }}
+          _motionSafe={animatePlan ? { animation: 'navigator-plan-pop 240ms ease-out' } : undefined}
+        >
+          {planned ? 'Убрать из планов' : 'Планирую'}
+          {animatePlan && (
+            <Box as="span" aria-hidden="true" position="absolute" inset="0" pointerEvents="none" display="none"
+              _motionSafe={{ display: 'block' }}>
+              {planParticles.map(([x, y, color]) =>
+                <Box as="span" key={x} position="absolute" top="50%" left="50%" boxSize="1" borderRadius="full" bg={color}
+                  css={{ '--plan-x': x, '--plan-y': y }} animation="navigator-plan-particle 360ms ease-out both" />
+              )}
+            </Box>
+          )}
+        </Button>
         {planned && (
           <Button type="button" minH="11" size="sm" variant="ghost" borderRadius="full" colorPalette="hse"
             onClick={() => onStatus('visited')}>Отметить как посещённое</Button>

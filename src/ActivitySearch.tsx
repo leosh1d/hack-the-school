@@ -119,6 +119,9 @@ export function ActivitySearch() {
           _focusWithin: {
             transitionDuration: '210ms',
             transitionTimingFunction: 'linear(0, 0.36 14%, 0.68 29%, 0.92 47%, 1.02 72%, 1)',
+            animationName: 'navigator-search-lift',
+            animationDuration: '210ms',
+            animationTimingFunction: 'ease-in-out',
           },
         }}
         onMouseDown={event => {
