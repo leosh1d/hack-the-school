@@ -1,5 +1,5 @@
 import { Button, Field, Flex, Input, Text, Textarea, chakra } from '@chakra-ui/react'
-import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type Dispatch, type HTMLAttributes, type RefObject, type SetStateAction } from 'react'
 
 type Recognition = {
   lang: string
@@ -16,7 +16,7 @@ type SpeechPlatform = {
   webkitSpeechRecognition?: new () => Recognition
 }
 
-export function VoiceField({ label, placeholder, value, setValue, multiline = false, maxLength = 1000, search = false, inputRef, hideLabel = false }: {
+export function VoiceField({ label, placeholder, value, setValue, multiline = false, maxLength = 1000, search = false, inputRef, hideLabel = false, enterKeyHint }: {
   label: string
   placeholder: string
   value: string
@@ -26,6 +26,7 @@ export function VoiceField({ label, placeholder, value, setValue, multiline = fa
   search?: boolean
   inputRef?: RefObject<HTMLInputElement | null>
   hideLabel?: boolean
+  enterKeyHint?: HTMLAttributes<HTMLInputElement>['enterKeyHint']
 }) {
   const active = useRef<Recognition | null>(null)
   const [listening, setListening] = useState(false)
@@ -102,7 +103,7 @@ export function VoiceField({ label, placeholder, value, setValue, multiline = fa
         borderWidth="1px" borderColor="catalog.border" borderRadius={multiline ? '2xl' : 'full'}
         _focusWithin={{ outline: '2px solid', outlineColor: 'hse.700', outlineOffset: '1px' }}>
         {multiline ? <Textarea {...attributes} unstyled minH="32" resize="vertical" py="3.5" />
-          : <Input {...attributes} unstyled ref={inputRef} type={search ? 'search' : 'text'} minH="12" />}
+          : <Input {...attributes} unstyled ref={inputRef} type={search ? 'search' : 'text'} enterKeyHint={enterKeyHint} minH="12" />}
         <Button
           type="button" variant="ghost" colorPalette={listening ? 'gsb' : 'hse'}
           size="sm" minW="11" minH="11" px="0" flexShrink="0" borderRadius="full" mt={multiline ? '1' : undefined}

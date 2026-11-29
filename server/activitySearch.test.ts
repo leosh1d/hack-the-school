@@ -14,6 +14,18 @@ function modelResponse(sourceId: string) {
   })
 }
 
+test('для Luna задаёт низкое усилие рассуждения', async () => {
+  const request = vi.fn<typeof fetch>().mockResolvedValue(modelResponse(selectedId))
+  const answer = await answerActivityQuestion(question, { apiKey: 'mock-key', request })
+
+  expect(answer.mode).toBe('model')
+  expect(JSON.parse(request.mock.calls[0][1]?.body as string)).toMatchObject({
+    model: 'gpt-6-luna',
+    reasoning: { effort: 'low' },
+    store: false,
+  })
+})
+
 test('генерирует ответ с допустимым источником и передаёт модели только вопрос и найденные анонсы', async () => {
   const request = vi.fn<typeof fetch>().mockResolvedValue(modelResponse(selectedId))
   const answer = await answerActivityQuestion(question, { apiKey: 'mock-key', model: 'test-model', request })
@@ -26,6 +38,7 @@ test('генерирует ответ с допустимым источнико
   expect(options?.signal).toBeDefined()
   const body = JSON.parse(options?.body as string)
   expect(body).toMatchObject({ model: 'test-model', store: false })
+  expect(body).not.toHaveProperty('reasoning')
   const input = JSON.parse(body.input)
   expect(input).toEqual({
     question,
