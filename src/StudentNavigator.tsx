@@ -20,11 +20,11 @@ const navigation = {
 
 function NavigatorEdgeBlur({ edge }: { edge: 'top' | 'bottom' }) {
   const atTop = edge === 'top'
-  const inset = atTop ? 'safe-area-inset-top' : 'safe-area-inset-bottom'
+  const inset = 'max(env(safe-area-inset-top), env(safe-area-inset-bottom))'
   return (
     <Box aria-hidden="true" data-edge-blur={edge} position={atTop ? 'absolute' : 'fixed'}
       insetInline="0" top={atTop ? '0' : undefined} bottom={atTop ? undefined : '0'} zIndex={atTop ? undefined : 'docked'}
-      h={{ base: `calc(6rem + env(${inset}))`, md: `calc(7rem + env(${inset}))` }}
+      h={{ base: `calc(6rem + ${inset})`, md: `calc(7rem + ${inset})` }}
       pointerEvents="none" bg="whiteAlpha.300" backdropFilter="blur(18px)"
       maskImage={`linear-gradient(to ${atTop ? 'bottom' : 'top'}, black 15%, transparent 100%)`}
     />
