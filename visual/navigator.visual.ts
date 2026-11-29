@@ -45,9 +45,11 @@ test('отдельный шаг онбординга с диктовкой', asy
 const riskName = 'Искусство управления рисками: наука против неопределенности'
 const festivalName = 'Фестиваль студенческого творчества MEDIAJAM 4ever'
 const chartName = 'Анализ данных и инфографика в корпоративных системах управления'
+const forumName = 'V Всероссийский форум технологического предпринимательства'
+const agentCourseName = 'Разработка ИИ-агентов с Python: архитектура и реализация'
 
 test('лента официальных событий и кампания факультативов', async ({ page, isMobile }) => {
-  await openFeed(page, 'Хочу разобраться в работе инвестиционного аналитика')
+  await openFeed(page)
   const nav = page.getByRole('navigation', { name: 'Разделы' })
   await expect(nav.getByRole('link')).toHaveCount(2)
   await expect(page.getByText('Навигатор', { exact: true })).toHaveCount(0)
@@ -62,6 +64,7 @@ test('лента официальных событий и кампания фа�
   const rightIcon = (await courses.boundingBox())!
   expect(leftIcon.x + leftIcon.width).toBeLessThan(rightIcon.x)
   expect([leftIcon.width, leftIcon.height, rightIcon.width, rightIcon.height].every(size => size >= 44)).toBe(true)
+  await expect(button(page, `Сохранить курс «${agentCourseName}»`)).toBeVisible()
   await expect(button(page, `Сохранить курс «${chartName}»`)).toBeVisible()
   if (isMobile) {
     const first = page.getByRole('article').first()
@@ -72,12 +75,13 @@ test('лента официальных событий и кампания фа�
       expect(bound.y + bound.height).toBeLessThanOrEqual(composer.y)
     }
   }
-  const risk = page.getByRole('article', { name: riskName })
-  await expect(risk.getByRole('link', { name: 'Анонс ВШЭ' }))
-    .toHaveAttribute('href', 'https://extra.hse.ru/announcements/1221085874.html')
-  await expect(risk.getByText('По твоим интересам · Данные и математика')).toBeVisible()
-  await risk.getByRole('button', { name: 'Планирую', exact: true }).click()
-  await expect(risk.getByText('В твоих планах')).toBeVisible()
+  const forum = page.getByRole('article').first()
+  await expect(forum).toHaveAccessibleName(forumName)
+  await expect(forum.getByRole('link', { name: 'Анонс ВШЭ' }))
+    .toHaveAttribute('href', 'https://extra.hse.ru/announcements/1221726587.html')
+  await expect(forum.getByText('Почему полезно')).toBeVisible()
+  await forum.getByRole('button', { name: 'Планирую', exact: true }).click()
+  await expect(forum.getByText('В твоих планах')).toBeVisible()
   await expect(link(page, 'Открыть каталог')).toHaveAttribute('href', '#/courses')
   await expect(link(page, 'График выбора дисциплин')).toHaveAttribute('href', 'https://electives.hse.ru/OF_GI')
   await expect(page.getByRole('textbox', { name: 'Спросить об активностях' })).toBeInViewport({ ratio: 1 })

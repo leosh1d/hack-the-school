@@ -4,7 +4,7 @@ import { ActivitySearch } from './ActivitySearch.tsx'
 import { Campaign, CourseTile, EventTile } from './NavigatorCards.tsx'
 import { VoiceField } from './VoiceField.tsx'
 import {
-  campaignCourses, loadNavigatorCourses, matchesSearch, navigatorStorageKey, orderForContext, restoreNavigator,
+  campaignCourses, loadNavigatorCourses, matchesSearch, navigatorStorageKey, orderForContext, restoreNavigator, usesStarterProfile,
   type CourseChoice, type EventProgress, type NavigatorCourse, type NavigatorState,
 } from './studentNavigator.ts'
 import { officialCatalogUrl } from './officialCatalog.ts'
@@ -220,6 +220,9 @@ function Profile({ state, headingRef, onSave }: {
       <chakra.form onSubmit={submit}>
         <Stack layerStyle="navigatorSurface" p={{ base: '4', md: '7' }} gap="5">
           <Heading as="h2" size="xl">Интересы и цели</Heading>
+          {usesStarterProfile(state) && (
+            <Text color="catalog.muted" fontSize="sm">Стартовый профиль · Бизнес-информатика, машинное обучение и продуктовая разработка</Text>
+          )}
           <VoiceField label="О себе" placeholder="Чем занимаешься и что хочешь попробовать" value={about} setValue={setAbout} multiline />
           <VoiceField label="Карьерные цели" placeholder="Какие навыки хочешь развить" value={goals} setValue={setGoals} multiline />
           <Flex align="center" wrap="wrap" gap="3">

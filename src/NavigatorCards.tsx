@@ -2,7 +2,8 @@ import { Button, Flex, Heading, Link, Stack, Text, chakra } from '@chakra-ui/rea
 import { useId, useRef, type PointerEvent } from 'react'
 import { announcementUrl, type StudentEvent } from './studentEvents.ts'
 import {
-  campaignScheduleUrl, reasonForContext, type CourseChoice, type EventProgress, type NavigatorCourse, type NavigatorState,
+  campaignScheduleUrl, reasonForContext, usesStarterProfile,
+  type CourseChoice, type EventProgress, type NavigatorCourse, type NavigatorState,
 } from './studentNavigator.ts'
 
 export function Campaign({ state, courses, onChoice }: {
@@ -73,6 +74,10 @@ export function EventTile({ event, state, onStatus }: {
         <Text>{event.location}</Text>
       </Flex>
       <Text>{event.description}</Text>
+      <Stack gap="1" fontSize="sm">
+        <Text fontWeight="semibold" color="hse.fg">Почему полезно</Text>
+        <Text>{event.benefit}</Text>
+      </Stack>
       {reason && <Text color="catalog.muted" fontSize="sm">По твоим интересам · {reason}</Text>}
       <Flex gap="2" wrap="wrap" mt="auto" pt="1">
         <Button type="button" minH="11" size="sm" variant={planned ? 'ghost' : 'outline'} borderColor="catalog.border"
@@ -99,6 +104,7 @@ export function CourseTile({ course, state, onChoice }: {
   const headingId = useId()
   const decision = state.courses[course.id]
   const reason = reasonForContext(course, state)
+  const starterReason = usesStarterProfile(state) ? course.starterReason : undefined
   const start = useRef<{ id: number; x: number; y: number } | null>(null)
 
   function rememberPointer(event: PointerEvent<HTMLElement>) {
@@ -143,6 +149,12 @@ export function CourseTile({ course, state, onChoice }: {
         {course.language && <Text color="catalog.muted">{course.language}</Text>}
       </Flex>
       {course.summary && <Text>{course.summary}</Text>}
+      {starterReason && (
+        <Stack gap="1" fontSize="sm">
+          <Text fontWeight="semibold" color="hse.fg">Почему в подборке</Text>
+          <Text>{starterReason}</Text>
+        </Stack>
+      )}
       {reason && <Text color="catalog.muted" fontSize="sm">По твоим интересам · {reason}</Text>}
       {course.kind === 'program' && (
         <Text color="hse.fg" fontSize="sm" ps="3" borderStartWidth="2px" borderColor="gsb.200">

@@ -7,14 +7,26 @@ export const navigatorStorageKey = 'hse-student-navigator-v1'
 export const campaignScheduleUrl = 'https://electives.hse.ru/OF_GI'
 
 const interestWords: Record<Topic, RegExp> = {
-  business: /продукт|custdev|стартап|предприним|бизнес|консалт|финанс|карьер|клиент/iu,
+  business: /продукт|custdev|стартап|предприним|бизнес|консалт|финанс|карьер|клиент|венчур/iu,
   data: /аналит|данны|инфограф|визуализ|sql|дашборд|математик/iu,
-  tech: /программ|разработк|кодинг|технолог|интеллект|нейросет|ии-агент/iu,
+  tech: /программ|разработк|кодинг|технолог|интеллект|нейросет|ии-агент|машинн\p{L}*\s+обучен|\bml\b/iu,
   society: /обществ|международ|политик|право|социолог/iu,
   culture: /истори|музык|культур|творче|литератур|фильм|медиа/iu,
   language: /лингвист|язык|реч|английск|литератур/iu,
   science: /наук|здоров|медицин|биолог|физик/iu,
   people: /выступ|оратор|презентац|переговор|сторителлинг|психолог|команд/iu,
+}
+
+const starterTopics: readonly Topic[] = ['business', 'data', 'tech']
+type Context = Pick<NavigatorState, 'about' | 'goals'>
+type Recommendation = { title: string; topics: readonly Topic[]; starterPriority?: number }
+
+function contextTopics({ about, goals }: Context) {
+  return (Object.keys(interestWords) as Topic[]).filter(topic => interestWords[topic].test(`${about} ${goals}`))
+}
+
+export function usesStarterProfile({ about, goals }: Context) {
+  return !about.trim() && !goals.trim()
 }
 
 const courseDetails: Record<string, { teacher: string; summary: string }> = {
@@ -40,7 +52,42 @@ const courseDetails: Record<string, { teacher: string; summary: string }> = {
   },
 }
 
-export type NavigatorCourse = OfficialCourse & { topics: readonly Topic[]; teacher?: string; summary?: string } & (
+const starterCourseDetails: Record<string, { starterPriority: number; starterReason: string }> = {
+  '1189299825': {
+    starterPriority: 7,
+    starterReason: 'Разберёшься, как устроен ИИ-агент на Python, и сможешь применить это в прототипе.',
+  },
+  '1189260444': {
+    starterPriority: 6,
+    starterReason: 'Потренируешься проверять потребности пользователей и выбирать метрики для продукта.',
+  },
+  '1189299392': {
+    starterPriority: 5,
+    starterReason: 'Научишься визуализировать данные из CRM и ERP, чтобы объяснять выводы команде продукта.',
+  },
+  '1189299432': {
+    starterPriority: 4,
+    starterReason: 'Освоишь быстрый путь от идеи продукта до первого прототипа.',
+  },
+  '1189299799': {
+    starterPriority: 3,
+    starterReason: 'Проследишь, как идея превращается в ИТ-продукт и какие решения нужны до написания кода.',
+  },
+  '1189299530': {
+    starterPriority: 2,
+    starterReason: 'Сможешь проверить идею ИИ-агента без программирования.',
+  },
+  '1189299671': {
+    starterPriority: 1,
+    starterReason: 'Потренируешься применять линейную алгебру на Python. Она пригодится в машинном обучении.',
+  },
+}
+
+export type NavigatorCourse = OfficialCourse & Recommendation & {
+  teacher?: string
+  summary?: string
+  starterReason?: string
+} & (
   | { kind: 'elective' }
   | { kind: 'program'; programme: { title: string; url: string }; year?: string }
 )
@@ -97,18 +144,26 @@ export async function loadNavigatorCourses(): Promise<NavigatorCourse[]> {
     ...course, kind: 'elective', topics: themes[course.id]?.topics ?? [], ...courseDetails[course.id],
   }))
   return [...electives.slice(0, 2), ...programCourses, ...electives.slice(2)]
+    .map(course => ({ ...course, ...starterCourseDetails[course.id] }))
 }
 
-function matchingTopics(item: { topics: readonly Topic[] }, context: Pick<NavigatorState, 'about' | 'goals'>) {
-  const text = `${context.about} ${context.goals}`
-  return item.topics.filter(topic => interestWords[topic].test(text))
-}
-
-export function orderForContext<Item extends { topics: readonly Topic[] }>(
-  items: readonly Item[], context: Pick<NavigatorState, 'about' | 'goals'>,
-) {
-  return items.map(item => ({ item, matches: matchingTopics(item, context).length }))
-    .sort((first, second) => second.matches - first.matches).map(({ item }) => item)
+export function orderForContext<Item extends Recommendation>(items: readonly Item[], context: Context) {
+  const starter = usesStarterProfile(context)
+  const activeTopics = starter ? starterTopics : contextTopics(context)
+  const contextWords = new Set(catalogSearchWords(`${context.about} ${context.goals}`, 4))
+  return items.map(item => {
+    const matches = item.topics.filter(topic => activeTopics.includes(topic)).length
+    const priority = item.starterPriority ?? 0
+    const titleMatches = contextWords.size
+      ? catalogSearchWords(item.title, 4).filter(word => contextWords.has(word)).length
+      : 0
+    return { item, titleMatches, matches, priority: starter || matches > 0 ? priority : 0 }
+  }).sort((first, second) => {
+    const byTopic = second.matches - first.matches
+    const byPriority = second.priority - first.priority
+    return starter ? byPriority || byTopic : second.titleMatches - first.titleMatches || byTopic || byPriority
+  })
+    .map(({ item }) => item)
 }
 
 export function campaignCourses(courses: readonly NavigatorCourse[], context: NavigatorState) {
@@ -121,11 +176,9 @@ export function campaignCourses(courses: readonly NavigatorCourse[], context: Na
   return orderForContext(enriched, context).slice(0, 2)
 }
 
-export function reasonForContext(
-  item: { topics: readonly Topic[] }, context: Pick<NavigatorState, 'about' | 'goals'>,
-) {
-  const matched = matchingTopics(item, context)
-  return matched.map(topic => topics[topic]).join(' · ')
+export function reasonForContext(item: Recommendation, context: Context) {
+  const interests = contextTopics(context)
+  return item.topics.filter(topic => interests.includes(topic)).map(topic => topics[topic]).join(' · ')
 }
 
 export function matchesSearch(fields: readonly string[], query: string) {

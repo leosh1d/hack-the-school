@@ -47,6 +47,97 @@ test('пропускает два отдельных шага и после пе
   expect(screen.queryByText('Продуктовый спринт')).not.toBeInTheDocument()
 })
 
+test('подбирает события и курсы для стартового профиля и объясняет их пользу', async () => {
+  const user = userEvent.setup()
+  renderWithChakra(<App />)
+  await skipIntro(user)
+
+  const events = screen.getAllByRole('article')
+  expect(events[0]).toHaveAccessibleName('V Всероссийский форум технологического предпринимательства')
+  expect(events[1]).toHaveAccessibleName(/Искусство управления рисками/)
+  const forum = within(events[0])
+  expect(forum.getByText('Почему полезно')).toBeVisible()
+  expect(forum.getByText(/На выставке сравни, какие задачи решают студенческие стартапы/)).toBeVisible()
+  expect(forum.getByRole('link', { name: 'Анонс ВШЭ' })).toHaveAttribute('href', 'https://extra.hse.ru/announcements/1221726587.html')
+  for (const event of events) expect(within(event).getByText('Почему полезно')).toBeVisible()
+
+  const campaign = within(screen.getByRole('region', { name: 'Выбор факультативов' }))
+  const electives = await campaign.findAllByRole('button', { name: /^Сохранить курс/ })
+  expect(electives.map(elective => elective.getAttribute('aria-label'))).toEqual([
+    'Сохранить курс «Разработка ИИ-агентов с Python: архитектура и реализация»',
+    'Сохранить курс «Анализ данных и инфографика в корпоративных системах управления»',
+  ])
+  await user.click(link('Открыть каталог'))
+  const [agentCourse, productCourse] = await screen.findAllByRole('article')
+  expect(agentCourse).toHaveAccessibleName('Разработка ИИ-агентов с Python: архитектура и реализация')
+  expect(within(agentCourse).getByText(/как устроен ИИ-агент на Python/i)).toBeVisible()
+  expect(productCourse).toHaveAccessibleName('Управление продуктом и продуктовая аналитика')
+})
+
+test('свои темы влияют на ленту сильнее стартового профиля', async () => {
+  const user = userEvent.setup()
+  renderWithChakra(<App />)
+  await skipIntro(user)
+  await user.click(link('Профиль'))
+  expect(screen.getByText(/Стартовый профиль.*Бизнес-информатика/)).toBeVisible()
+  await user.type(screen.getByRole('textbox', { name: 'Карьерные цели' }), 'Хочу изучать литературу и языки')
+  await user.click(button('Сохранить профиль'))
+  expect(screen.queryByText(/Стартовый профиль.*Бизнес-информатика/)).not.toBeInTheDocument()
+  await user.click(link('Лента'))
+  expect(screen.getAllByRole('article')[0]).toHaveAccessibleName('Лекция «Фольклор Таиланда»')
+
+  await user.click(link('Профиль'))
+  const goals = screen.getByRole('textbox', { name: 'Карьерные цели' })
+  await user.clear(goals)
+  await user.type(goals, 'Хочу изучать ML')
+  await user.click(button('Сохранить профиль'))
+  await user.click(link('Курсы'))
+  expect((await screen.findAllByRole('article'))[0])
+    .toHaveAccessibleName('Разработка ИИ-агентов с Python: архитектура и реализация')
+})
+
+test('сохраняет свой интерес без подмены стартовым профилем, если не распознаёт тему', async () => {
+  const user = userEvent.setup()
+  renderWithChakra(<App />)
+  await skipIntro(user)
+  await user.click(link('Профиль'))
+  const about = screen.getByRole('textbox', { name: 'О себе' })
+  await user.type(about, 'Собираю модели кораблей')
+  await user.click(button('Сохранить профиль'))
+  expect(about).toHaveValue('Собираю модели кораблей')
+  expect(screen.queryByText(/Стартовый профиль/)).not.toBeInTheDocument()
+  await user.click(link('Лента'))
+  expect(screen.getAllByRole('article')[0]).toHaveAccessibleName('Карьера в Equity Research')
+  expect(screen.queryByText(/По твоим интересам/)).not.toBeInTheDocument()
+})
+
+test('ставит Венчурный капитал выше других бизнес-курсов при соответствующей цели', async () => {
+  const user = userEvent.setup()
+  renderWithChakra(<App />)
+  await user.click(button('Войти через LMS'))
+  await user.click(button('Пропустить'))
+  await user.type(screen.getByRole('textbox', { name: 'Карьерные цели' }), 'Хочу понять венчурный капитал')
+  await user.click(button('Продолжить'))
+  await user.click(link('Открыть каталог'))
+  const [first] = await screen.findAllByRole('article')
+  expect(first).toHaveAccessibleName('Венчурный капитал')
+  expect(within(first).getByText('По твоим интересам · Бизнес и управление')).toBeVisible()
+})
+
+test('поднимает курс с точным совпадением названия без отдельного правила темы', async () => {
+  const user = userEvent.setup()
+  renderWithChakra(<App />)
+  await user.click(button('Войти через LMS'))
+  await user.click(button('Пропустить'))
+  await user.type(screen.getByRole('textbox', { name: 'Карьерные цели' }), 'Хочу изучать операционные системы')
+  await user.click(button('Продолжить'))
+  await user.click(link('Открыть каталог'))
+  const [first] = await screen.findAllByRole('article')
+  expect(first).toHaveAccessibleName('Архитектура компьютера и операционные системы')
+  expect(within(first).getByRole('link', { name: 'На сайте ВШЭ' }))
+    .toHaveAttribute('href', 'https://www.hse.ru/edu/courses/1163531392')
+})
+
 test('добавляет распознанную речь к ручному вводу и использует интерес в ленте', async () => {
   vi.stubGlobal('SpeechRecognition', MockRecognition)
   const user = userEvent.setup()
