@@ -1,13 +1,14 @@
-import { Box, Button, Container, Flex, Grid, Heading, Link, Stack, Text, chakra } from '@chakra-ui/react'
+import { Box, Button, Collapsible, Container, Flex, Grid, Heading, Link, Stack, Text, chakra } from '@chakra-ui/react'
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
-import { CourseSearch } from './CourseSearch.tsx'
+import { ActivitySearch } from './ActivitySearch.tsx'
 import { Campaign, CourseTile, EventTile } from './NavigatorCards.tsx'
 import { VoiceField } from './VoiceField.tsx'
 import {
-  matchesSearch, navigatorStorageKey, orderForContext, restoreNavigator, studentCourses, studentEvents,
-  type CourseChoice, type CourseId, type EventId, type EventProgress, type NavigatorState,
+  campaignCourses, loadNavigatorCourses, matchesSearch, navigatorStorageKey, orderForContext, restoreNavigator,
+  type CourseChoice, type EventProgress, type NavigatorCourse, type NavigatorState,
 } from './studentNavigator.ts'
 import { officialCatalogUrl } from './officialCatalog.ts'
+import { eventCalendarUrl, studentEvents, type EventId } from './studentEvents.ts'
 
 type HeadingRef = RefObject<HTMLHeadingElement | null>
 const pages = [['Лента', '#/home'], ['Курсы', '#/courses'], ['Профиль', '#/profile']] as const
@@ -56,65 +57,92 @@ function Intro({ stage, headingRef, onComplete }: {
   )
 }
 
-function EventFeed({ state, headingRef, onCourse, onEvent }: {
+function EventFeed({ state, courses, headingRef, onCourse, onEvent }: {
   state: NavigatorState
   headingRef: HeadingRef
-  onCourse: (id: CourseId, choice: CourseChoice) => void
+  courses: readonly NavigatorCourse[]
+  onCourse: (id: string, choice: CourseChoice) => void
   onEvent: (id: EventId, next: EventProgress | undefined) => void
 }) {
   const [search, setSearch] = useState('')
   const [notice, setNotice] = useState('')
   const events = orderForContext(studentEvents, state).filter(event =>
-    state.events[event.id] !== 'completed' && matchesSearch([event.title, event.category, event.description, event.location], search),
+    state.events[event.id] !== 'visited' && matchesSearch([event.title, event.category, event.description, event.location, event.keywords], search),
   )
 
   return (
     <Stack gap={{ base: '5', md: '10' }}>
-      <PageHeading headingRef={headingRef} title="Твоя лента" description="События, студенческие проекты и факультативы ВШЭ." />
-      <Campaign state={state} onChoice={onCourse} />
+      <PageHeading headingRef={headingRef} title="Твоя лента" />
+      <Campaign state={state} courses={campaignCourses(courses, state)} onChoice={onCourse} />
       <Stack as="section" aria-labelledby="events-heading" gap={{ base: '3', md: '4' }}>
-        <Heading as="h2" id="events-heading" size={{ base: '2xl', md: '3xl' }} letterSpacing="tight">Предстоящие события</Heading>
-        <Text color="catalog.muted">Демонстрационные события и запись.</Text>
-        <Box maxW="xl">
-          <VoiceField label="Поиск событий" placeholder="Название, тема или формат" value={search} setValue={setSearch} maxLength={120} search />
-        </Box>
+        <Collapsible.Root lazyMount unmountOnExit>
+          <Flex justify="space-between" align="center" wrap="wrap" gap="2">
+            <Heading as="h2" id="events-heading" size={{ base: 'xl', md: '3xl' }} letterSpacing="tight">События ВШЭ</Heading>
+            <Flex align="center" gap="2">
+              <Link href={eventCalendarUrl} target="_blank" rel="noreferrer" color="hse.fg" textDecoration="underline"
+                display="inline-flex" alignItems="center" minH="11" whiteSpace="nowrap" fontSize="sm"
+              >Календарь ВШЭ</Link>
+              <Collapsible.Trigger asChild>
+                <Button type="button" aria-label="Фильтр событий" size="sm" variant={search.trim() ? 'solid' : 'outline'}
+                  colorPalette="hse" minW="11" minH="11" px="2" borderRadius="xl">
+                  <chakra.svg aria-hidden="true" viewBox="0 0 24 24" boxSize="5" fill="none" stroke="currentColor" strokeWidth="1.7"
+                    strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16l-6 7v5l-4 2v-7z" /></chakra.svg>
+                  <Text as="span" display={{ base: 'none', md: 'inline' }}>Фильтр</Text>
+                </Button>
+              </Collapsible.Trigger>
+            </Flex>
+          </Flex>
+          <Collapsible.Content>
+            <Box maxW="xl" pt="2">
+              <VoiceField label="Поиск событий" placeholder="Название, тема или формат" value={search} setValue={setSearch} maxLength={120} search />
+            </Box>
+          </Collapsible.Content>
+        </Collapsible.Root>
         {notice && <Text role="status" color="hse.fg">{notice}</Text>}
-        {!events.length && <Text color="catalog.muted">{search.trim() ? 'События не найдены. Попробуй другую тему.' : 'Нет предстоящих событий.'}</Text>}
+        {!events.length && <Text color="catalog.muted">{search.trim() ? 'События не найдены. Попробуй другую тему.' : 'В ленте нет новых событий.'}</Text>}
         <Grid gap="4" templateColumns={{ base: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }}>
           {events.map(event => <EventTile key={event.id} event={event} state={state} onStatus={status => {
             onEvent(event.id, status)
-            setNotice(status === 'completed' ? `«${event.title}» добавлено в историю профиля.` : '')
+            setNotice(status === 'visited' ? `«${event.title}» добавлено в историю профиля.` : '')
           }} />)}
         </Grid>
       </Stack>
+      <ActivitySearch />
     </Stack>
   )
 }
 
-function Courses({ state, headingRef, onChoice }: {
+function Courses({ state, headingRef, catalog, onChoice }: {
   state: NavigatorState
   headingRef: HeadingRef
-  onChoice: (id: CourseId, choice: CourseChoice) => void
+  catalog: readonly NavigatorCourse[] | 'unavailable' | null
+  onChoice: (id: string, choice: CourseChoice) => void
 }) {
   const [search, setSearch] = useState('')
-  const courses = orderForContext(studentCourses, state).filter(course =>
-    matchesSearch([course.title, course.teacher, course.faculty, course.description], search),
-  )
+  const [visible, setVisible] = useState(8)
+  const courses = catalog && catalog !== 'unavailable' ? orderForContext(catalog, state).filter(course =>
+    matchesSearch([course.title, course.teacher ?? '', course.faculty ?? '', course.department ?? '', course.summary ?? ''], search),
+  ) : []
+
   return (
     <Stack gap="6">
       <PageHeading headingRef={headingRef} title="Факультативы"
-        description="Демоподборка. Курсы, преподаватели, факультеты и нагрузка приведены для примера." />
-      <Link href="#/official" color="hse.fg" fontWeight="semibold" alignSelf="start" textDecoration="underline">
-        Официальный каталог ВШЭ <Box as="span" aria-hidden="true">↗</Box>
+        description="Общеуниверситетские факультативы московского кампуса ВШЭ на 2026/2027 учебный год." />
+      <Link href={officialCatalogUrl} target="_blank" rel="noreferrer" color="hse.fg" fontWeight="semibold" alignSelf="start" textDecoration="underline">
+        Каталог на сайте ВШЭ <Box as="span" aria-hidden="true">↗</Box>
       </Link>
       <Box maxW="xl">
         <VoiceField label="Поиск курсов" placeholder="Например, инфографика" value={search} setValue={setSearch} maxLength={120} search />
       </Box>
-      {!courses.length && <Text color="catalog.muted">Курсы не найдены. Попробуй другое название или тему.</Text>}
+      {catalog === null && <Text role="status" color="catalog.muted">Загружаем курсы ВШЭ…</Text>}
+      {catalog === 'unavailable' && <Text role="alert" color="catalog.muted">Каталог не загрузился. Открой его на сайте ВШЭ.</Text>}
+      {Array.isArray(catalog) && !courses.length && <Text color="catalog.muted">Курсы не найдены. Попробуй другое название или тему.</Text>}
       <Stack gap="4">
-        {courses.map(course => <CourseTile key={course.id} course={course} state={state}
+        {courses.slice(0, visible).map(course => <CourseTile key={course.id} course={course} state={state}
           onChoice={choice => onChoice(course.id, choice)} />)}
       </Stack>
+      {courses.length > visible && <Button type="button" minH="11" variant="outline" colorPalette="hse" alignSelf="start"
+        onClick={() => setVisible(previous => previous + 8)}>Показать ещё</Button>}
     </Stack>
   )
 }
@@ -137,7 +165,7 @@ function Profile({ state, headingRef, onSave }: {
 
   return (
     <Stack gap="7">
-      <PageHeading headingRef={headingRef} title="Твой профиль" description="Дополняй интересы и следи за записями на события." />
+      <PageHeading headingRef={headingRef} title="Твой профиль" description="Дополняй интересы и следи за планами." />
       <chakra.form onSubmit={submit}>
         <Stack layerStyle="navigatorSurface" p={{ base: '4', md: '6' }} gap="4">
           <Heading as="h2" size="xl">Интересы и цели</Heading>
@@ -151,11 +179,11 @@ function Profile({ state, headingRef, onSave }: {
       </chakra.form>
       <Stack as="section" layerStyle="navigatorSurface" aria-labelledby="history-heading" p={{ base: '4', md: '6' }} gap="4">
         <Heading as="h2" id="history-heading" size="xl">История событий</Heading>
-        <Text color="catalog.muted" fontSize="sm">Демозаписи и отмеченные посещения.</Text>
-        {(['registered', 'completed'] as const).map(status => {
+        <Text color="catalog.muted" fontSize="sm">Планы и посещения, отмеченные тобой.</Text>
+        {(['planned', 'visited'] as const).map(status => {
           const events = studentEvents.filter(event => state.events[event.id] === status)
           return <Stack key={status} gap="2">
-            <Heading as="h3" size="md">{status === 'registered' ? 'Записался' : 'Прошедшие'}</Heading>
+            <Heading as="h3" size="md">{status === 'planned' ? 'В планах' : 'Посещённые'}</Heading>
             {events.length > 0 ? (
               <Stack as="ul" listStyle="none" gap="2">
                 {events.map(event => <Stack as="li" key={event.id} gap="0.5" p="3" bg="hse.50" borderRadius="lg">
@@ -174,9 +202,21 @@ function Profile({ state, headingRef, onSave }: {
 export function StudentNavigator({ hash }: { hash: string }) {
   const [state, setState] = useState(restoreNavigator)
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const route = pages.some(([, href]) => href === hash) || hash === '#/official' ? hash : '#/home'
+  const [catalog, setCatalog] = useState<readonly NavigatorCourse[] | 'unavailable' | null>(null)
+  const ready = state.stage === 'ready'
+  const route = hash === '#/official' ? '#/courses' : pages.some(([, href]) => href === hash) ? hash : '#/home'
   const screen = state.stage === 'ready' ? route : state.stage
   const previousScreen = useRef(screen)
+
+  useEffect(() => {
+    if (!ready) return
+    let active = true
+    void loadNavigatorCourses().then(
+      courses => { if (active) setCatalog(courses) },
+      () => { if (active) setCatalog('unavailable') },
+    )
+    return () => { active = false }
+  }, [ready])
 
   useEffect(() => {
     try {
@@ -201,7 +241,7 @@ export function StudentNavigator({ hash }: { hash: string }) {
     }
   }
 
-  function chooseCourse(id: CourseId, choice: CourseChoice) {
+  function chooseCourse(id: string, choice: CourseChoice) {
     setState(current => ({
       ...current,
       courses: { ...current.courses, [id]: current.courses[id] === choice ? undefined : choice },
@@ -223,7 +263,7 @@ export function StudentNavigator({ hash }: { hash: string }) {
             </Flex>
             {state.stage === 'ready' && <Flex as="nav" aria-label="Разделы" gap="1">
               {pages.map(([label, href]) => {
-                const current = route === href || (route === '#/official' && href === '#/courses')
+                const current = route === href
                 return <Button key={href} asChild variant={current ? 'subtle' : 'ghost'} colorPalette="hse" size="sm" minH="11" px={{ base: '2', md: '3' }} borderRadius="xl">
                   <a href={href} aria-current={current ? 'page' : undefined}>{label}</a>
                 </Button>
@@ -234,7 +274,7 @@ export function StudentNavigator({ hash }: { hash: string }) {
       </Box>
 
       <Container as="main" maxW={state.stage === 'ready' ? '6xl' : '3xl'} px={{ base: '4', md: '7' }}
-        pt={{ base: '5', md: '11' }} pb="max(2.5rem, env(safe-area-inset-bottom))">
+        pt={{ base: '5', md: '11' }} pb={ready && route === '#/home' ? '0' : 'max(2.5rem, env(safe-area-inset-bottom))'}>
         {state.stage === 'login' && (
           <Stack layerStyle="navigatorSurface" p={{ base: '5', md: '10' }} gap="6">
             <PageHeading headingRef={headingRef} title="Студенческий навигатор"
@@ -247,19 +287,11 @@ export function StudentNavigator({ hash }: { hash: string }) {
         {(state.stage === 'about' || state.stage === 'goals') && (
           <Intro key={state.stage} stage={state.stage} headingRef={headingRef} onComplete={finishIntro} />
         )}
-        {state.stage === 'ready' && route === '#/home' && (
-          <EventFeed state={state} headingRef={headingRef} onCourse={chooseCourse} onEvent={changeEvent} />
+        {ready && route === '#/home' && (
+          <EventFeed state={state} courses={Array.isArray(catalog) ? catalog : []}
+            headingRef={headingRef} onCourse={chooseCourse} onEvent={changeEvent} />
         )}
-        {state.stage === 'ready' && route === '#/courses' && <Courses state={state} headingRef={headingRef} onChoice={chooseCourse} />}
-        {state.stage === 'ready' && route === '#/official' && <Stack gap="6">
-          <PageHeading headingRef={headingRef} title="Каталог ВШЭ"
-            description="Общеуниверситетские факультативы московского кампуса ВШЭ на 2026/2027 учебный год." />
-          <Flex gap="4" wrap="wrap">
-            <Link href="#/courses" color="hse.fg" textDecoration="underline">К подборке</Link>
-            <Link href={officialCatalogUrl} color="hse.fg" target="_blank" rel="noreferrer" textDecoration="underline">Открыть каталог на сайте ВШЭ</Link>
-          </Flex>
-          <CourseSearch dictation />
-        </Stack>}
+        {ready && route === '#/courses' && <Courses state={state} catalog={catalog} headingRef={headingRef} onChoice={chooseCourse} />}
         {state.stage === 'ready' && route === '#/profile' && (
           <Profile state={state} headingRef={headingRef} onSave={(about, goals) => setState(current => ({ ...current, about, goals }))} />
         )}

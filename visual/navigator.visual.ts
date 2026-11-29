@@ -42,47 +42,100 @@ test('отдельный шаг онбординга с диктовкой', asy
   await capture(page, '15-navigator-onboarding.png')
 })
 
-test('лента событий и кампания факультативов', async ({ page, isMobile }) => {
-  await openFeed(page, 'Хочу проводить интервью с клиентами')
-  const sprint = page.getByRole('article', { name: 'Продуктовый спринт' })
-  const leadImage = sprint.locator('img')
-  await expect(leadImage).toHaveJSProperty('naturalWidth', 960)
-  if (isMobile) await expect(leadImage).toBeInViewport({ ratio: 0.65 })
-  const stage = page.getByRole('article', { name: 'Вечер публичных выступлений' })
-  await expect(stage.locator('img')).toHaveJSProperty('naturalWidth', 960)
-  await expect(sprint.getByText(/По интересу к продуктовым исследованиям/)).toBeVisible()
-  await sprint.getByRole('button', { name: 'Записаться', exact: true }).click()
-  await expect(sprint.getByText('Демозапись активна')).toBeVisible()
+const riskName = 'Искусство управления рисками: наука против неопределенности'
+const festivalName = 'Фестиваль студенческого творчества MEDIAJAM 4ever'
+const chartName = 'Анализ данных и инфографика в корпоративных системах управления'
+
+test('лента официальных событий и кампания факультативов', async ({ page, isMobile }) => {
+  await openFeed(page, 'Хочу разобраться в работе инвестиционного аналитика')
+  await expect(button(page, `Сохранить курс «${chartName}»`)).toBeVisible()
+  if (isMobile) {
+    const first = page.getByRole('article').first()
+    const composer = (await page.getByRole('region', { name: 'Поиск по активностям' }).boundingBox())!
+    for (const element of [first.getByRole('heading'), first.locator('time')]) {
+      const bound = (await element.boundingBox())!
+      expect(bound.y).toBeGreaterThanOrEqual(0)
+      expect(bound.y + bound.height).toBeLessThanOrEqual(composer.y)
+    }
+  }
+  const risk = page.getByRole('article', { name: riskName })
+  await expect(risk.getByRole('link', { name: 'Анонс ВШЭ' }))
+    .toHaveAttribute('href', 'https://extra.hse.ru/announcements/1221085874.html')
+  await expect(risk.getByText('По твоим интересам · Данные и математика')).toBeVisible()
+  await risk.getByRole('button', { name: 'Планирую', exact: true }).click()
+  await expect(risk.getByText('В твоих планах')).toBeVisible()
   await expect(link(page, 'Открыть каталог')).toHaveAttribute('href', '#/courses')
+  await expect(link(page, 'График выбора дисциплин')).toHaveAttribute('href', 'https://electives.hse.ru/OF_GI')
+  await expect(page.getByRole('textbox', { name: 'Спросить об активностях' })).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('article img')).toHaveCount(0)
+  await page.evaluate('window.scrollTo(0, 0)')
   await capture(page, '16-navigator-feed.png')
 })
 
-test('факультативы с преподавателями и сохранением из кампании', async ({ page }) => {
+test('факультативы ВШЭ с реальной нагрузкой и сохранением из кампании', async ({ page }) => {
   await openFeed(page, 'Хочу научиться представлять данные')
-  await button(page, 'Сохранить курс «Инфографика и работа с данными»').click()
+  await button(page, `Сохранить курс «${chartName}»`).click()
   await link(page, 'Открыть каталог').click()
   await expect(heading(page, 'Факультативы')).toBeFocused()
-  const course = page.getByRole('article', { name: 'Инфографика и работа с данными' })
-  await expect(course.getByText('Мария Волкова · 24 акад. ч')).toBeVisible()
+  await page.getByRole('searchbox', { name: 'Поиск курсов' }).fill('инфографика')
+  const course = page.getByRole('article', { name: chartName })
+  await expect(course.getByText('Екатерина Николаевна Прокофьева')).toBeVisible()
+  await expect(course.getByText('100 контактных ч')).toBeVisible()
   await expect(course.getByRole('button', { name: 'Сохранён' })).toHaveAttribute('aria-pressed', 'true')
-  for (const image of await page.locator('article img').all()) await expect(image).toHaveJSProperty('naturalWidth', 192)
+  await expect(course.getByRole('link', { name: 'На сайте ВШЭ' }))
+    .toHaveAttribute('href', 'https://www.hse.ru/edu/courses/1189299392')
+  await expect(page.locator('article img')).toHaveCount(0)
   await capture(page, '17-navigator-courses.png')
 })
 
-test('профиль с сохранённой записью и пройденным событием', async ({ page }) => {
-  await openFeed(page, 'Хочу участвовать в публичных выступлениях')
-  const sprint = page.getByRole('article', { name: 'Продуктовый спринт' })
-  await sprint.getByRole('button', { name: 'Записаться', exact: true }).click()
-  await sprint.getByRole('button', { name: 'Отметить как пройденное' }).click()
-  await page.getByRole('article', { name: 'Вечер публичных выступлений' })
-    .getByRole('button', { name: 'Записаться', exact: true }).click()
+test('профиль с планом и отмеченным посещением', async ({ page }) => {
+  await openFeed(page, 'Хочу узнать о предпринимательстве')
+  const risk = page.getByRole('article', { name: riskName })
+  await risk.getByRole('button', { name: 'Планирую', exact: true }).click()
+  await risk.getByRole('button', { name: 'Отметить как посещённое' }).click()
+  await page.getByRole('article', { name: festivalName }).getByRole('button', { name: 'Планирую', exact: true }).click()
   await link(page, 'Профиль').click()
   await expect(heading(page, 'Твой профиль')).toBeFocused()
   await page.getByRole('textbox', { name: 'О себе' }).fill('Готовлю презентации для студенческой команды')
   await button(page, 'Сохранить профиль').click()
   await expect(page.getByText('Профиль сохранён.')).toBeVisible()
   const history = page.getByRole('region', { name: 'История событий' })
-  await expect(history.getByText('Продуктовый спринт')).toBeVisible()
-  await expect(history.getByText('Вечер публичных выступлений')).toBeVisible()
+  await expect(history.getByText(riskName)).toBeVisible()
+  await expect(history.getByText(festivalName)).toBeVisible()
   await capture(page, '18-navigator-profile.png')
+})
+
+test('нижний поиск даёт локальный ответ и кликабельную ссылку на анонс', async ({ page }) => {
+  await page.route('**/api/activity-search', route => route.abort())
+  await openFeed(page)
+  const search = page.getByRole('textbox', { name: 'Спросить об активностях' })
+  await search.fill('Куда сходить про консалтинг?')
+  await button(page, 'Найти активности').click()
+  await expect(page.getByRole('heading', { name: 'Локальный ответ по анонсам' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Источник 1.*YnP Talks/ }))
+    .toHaveAttribute('href', 'https://extra.hse.ru/announcements/1221086143.html')
+  await expect(search).toBeInViewport({ ratio: 1 })
+  await page.evaluate('window.scrollTo(0, 0)')
+  await capture(page, '19-activity-answer.png')
+})
+
+test('нижний поиск на узком экране оставляет последнее событие доступным', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Проверка на ширине 320 px')
+  await page.setViewportSize({ width: 320, height: 610 })
+  await openFeed(page)
+  const search = page.getByRole('textbox', { name: 'Спросить об активностях' })
+  const composer = page.getByRole('region', { name: 'Поиск по активностям' })
+  await expect(search).toBeInViewport({ ratio: 1 })
+  await page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
+  await expect(search).toBeInViewport({ ratio: 1 })
+  const lastAction = page.getByRole('article').last().getByRole('button', { name: 'Планирую', exact: true })
+  const area = (await composer.boundingBox())!
+  const action = (await lastAction.boundingBox())!
+  expect(action.y + action.height).toBeLessThanOrEqual(area.y)
+  await lastAction.click()
+  await search.fill('Китайская каллиграфия')
+  await search.press('Enter')
+  await expect(page.getByText('В анонсах нет совпадений по этому запросу.')).toBeVisible()
+  await button(page, 'Свернуть ответ').click()
+  await expect(search).toBeFocused()
 })

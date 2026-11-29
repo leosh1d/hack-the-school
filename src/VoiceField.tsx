@@ -1,5 +1,5 @@
 import { Button, Field, Flex, Input, Text, Textarea, chakra } from '@chakra-ui/react'
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
 
 type Recognition = {
   lang: string
@@ -16,7 +16,7 @@ type SpeechPlatform = {
   webkitSpeechRecognition?: new () => Recognition
 }
 
-export function VoiceField({ label, placeholder, value, setValue, multiline = false, maxLength = 1000, search = false }: {
+export function VoiceField({ label, placeholder, value, setValue, multiline = false, maxLength = 1000, search = false, inputRef }: {
   label: string
   placeholder: string
   value: string
@@ -24,6 +24,7 @@ export function VoiceField({ label, placeholder, value, setValue, multiline = fa
   multiline?: boolean
   maxLength?: number
   search?: boolean
+  inputRef?: RefObject<HTMLInputElement | null>
 }) {
   const active = useRef<Recognition | null>(null)
   const [listening, setListening] = useState(false)
@@ -96,7 +97,7 @@ export function VoiceField({ label, placeholder, value, setValue, multiline = fa
       <Field.Label fontWeight="semibold">{label}</Field.Label>
       <Flex align="start" gap="2" w="full">
         {multiline ? <Textarea {...attributes} minH="28" resize="vertical" py="3" />
-          : <Input {...attributes} type={search ? 'search' : 'text'} minH="12" />}
+          : <Input {...attributes} ref={inputRef} type={search ? 'search' : 'text'} minH="12" />}
         <Button
           type="button" variant={listening ? 'solid' : 'outline'} colorPalette={listening ? 'gsb' : 'hse'}
           minW="12" minH="12" flexShrink="0" borderRadius="xl"

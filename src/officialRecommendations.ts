@@ -42,7 +42,7 @@ export async function loadOfficialCourseThemes(): Promise<OfficialCourseThemes> 
   return themes as OfficialCourseThemes
 }
 
-function courseModules(term: string | undefined) {
+export function courseModules(term: string | undefined) {
   const moduleText = term?.match(/^([1-4][1-4,\s–—-]*)\s+модул(?:ь|я|и|ей)$/iu)?.[1]
   if (!moduleText) return []
 
