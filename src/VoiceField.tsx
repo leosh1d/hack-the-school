@@ -2,6 +2,16 @@ import { Button, Field, Flex, Input, Text, Textarea, chakra } from '@chakra-ui/r
 import { Glass } from 'glisse'
 import { useEffect, useRef, useState, type Dispatch, type HTMLAttributes, type RefObject, type SetStateAction } from 'react'
 
+export const voiceGlassStyle = {
+  '--lg-glass': '{colors.whiteAlpha.700}',
+  '--lg-edge': '{colors.catalog.border}',
+  '--lg-drop': 'transparent',
+  '--lg-blur': '8px',
+  '--lg-glass-bend': '0.22',
+  '--lg-glass-dispersion': '0.04',
+  '--lg-rim-shine': '0.18',
+}
+
 type Recognition = {
   lang: string
   onresult: ((event: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
@@ -105,15 +115,7 @@ export function VoiceField({ label, placeholder, value, setValue, multiline = fa
       <Flex as={glass ? Glass : undefined} data-theme={glass ? 'light' : undefined}
         align={multiline ? 'start' : 'center'} width="full" bg={glass ? undefined : 'catalog.surface'} pe="1"
         borderWidth="1px" borderColor={glass ? 'transparent' : 'catalog.border'} borderRadius={multiline ? '2xl' : 'full'}
-        css={glass ? {
-          '--lg-glass': '{colors.whiteAlpha.700}',
-          '--lg-edge': '{colors.catalog.border}',
-          '--lg-drop': 'transparent',
-          '--lg-blur': '8px',
-          '--lg-glass-bend': '0.22',
-          '--lg-glass-dispersion': '0.04',
-          '--lg-rim-shine': '0.18',
-        } : undefined}
+        css={glass ? voiceGlassStyle : undefined}
         _focusWithin={glass
           ? { borderColor: 'blackAlpha.500' }
           : { outline: '2px solid', outlineColor: 'hse.700', outlineOffset: '1px' }}>

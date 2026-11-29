@@ -18,6 +18,7 @@ async function start(page: Page) {
 
 async function openFeed(page: Page, goals = '') {
   await page.clock.setFixedTime(new Date('2026-11-29T12:00:00+03:00'))
+  await page.route('**/api/hse-catalog', route => route.fulfill({ status: 204 }))
   await start(page)
   await button(page, 'Пропустить').click()
   await expect(heading(page, 'Какие у тебя карьерные цели?')).toBeFocused()
@@ -55,6 +56,8 @@ test('лента официальных событий и кампания фа�
   const nav = page.getByRole('navigation', { name: 'Разделы' })
   await expect(nav.getByRole('link')).toHaveCount(2)
   await expect(page.getByText('Навигатор', { exact: true })).toHaveCount(0)
+  await expect(link(page, 'Календарь ВШЭ')).toHaveCount(0)
+  await expect(button(page, 'Фильтр событий')).toHaveCount(0)
   const hiddenTitle = (await heading(page, 'Твоя лента').boundingBox())!
   expect(hiddenTitle.height).toBeLessThanOrEqual(1)
   expect(hiddenTitle.width).toBeLessThanOrEqual(1)
@@ -66,25 +69,42 @@ test('лента официальных событий и кампания фа�
   const rightIcon = (await courses.boundingBox())!
   expect(leftIcon.x + leftIcon.width).toBeLessThan(rightIcon.x)
   expect([leftIcon.width, leftIcon.height, rightIcon.width, rightIcon.height].every(size => size >= 44)).toBe(true)
+  const campaign = page.getByRole('region', { name: 'Выбор факультативов' })
+  const track = campaign.getByRole('region', { name: 'Рекомендации факультативов' })
+  await expect(track).toHaveCSS('scroll-snap-type', 'x mandatory')
+  const campaignBounds = (await campaign.boundingBox())!
+  expect(campaignBounds.x).toBe(0)
+  expect(campaignBounds.width).toBe(page.viewportSize()!.width)
   await expect(button(page, `Сохранить курс «${agentCourseName}»`)).toBeVisible()
   await expect(button(page, `Сохранить курс «${chartName}»`)).toBeVisible()
+  const forum = page.getByRole('region', { name: 'События ВШЭ' }).getByRole('article').first()
   if (isMobile) {
-    const first = page.getByRole('article').first()
+    await track.focus()
+    await track.press('ArrowRight')
+    await expect.poll(() => track.evaluate(element => element.scrollLeft)).toBeGreaterThan(0)
+    await track.press('ArrowLeft')
+    await expect.poll(() => track.evaluate(element => element.scrollLeft)).toBe(0)
+    await forum.scrollIntoViewIfNeeded()
     const composer = (await page.getByRole('region', { name: 'Поиск по активностям' }).boundingBox())!
-    for (const element of [first.getByRole('heading', { level: 3 }), first.locator('time')]) {
+    for (const element of [forum.getByRole('heading', { level: 3 }), forum.locator('time')]) {
       const bound = (await element.boundingBox())!
       expect(bound.y).toBeGreaterThanOrEqual(0)
       expect(bound.y + bound.height).toBeLessThanOrEqual(composer.y)
     }
   }
-  const forum = page.getByRole('article').first()
   await expect(forum).toHaveAccessibleName(forumName)
   await expect(forum.getByRole('link', { name: 'Анонс ВШЭ' }))
     .toHaveAttribute('href', 'https://extra.hse.ru/announcements/1221726587.html')
   await expect(forum.getByRole('heading', { name: 'Почему полезно' })).toBeVisible()
   await expect(forum.getByRole('heading', { name: 'Что подучить' })).toBeVisible()
+  const card = (await forum.boundingBox())!
+  const title = (await forum.getByRole('heading', { level: 3 }).boundingBox())!
   await forum.getByRole('button', { name: 'Планирую', exact: true }).click()
   await expect(forum.getByText('В твоих планах')).toBeVisible()
+  const plannedCard = (await forum.boundingBox())!
+  const plannedTitle = (await forum.getByRole('heading', { level: 3 }).boundingBox())!
+  expect(plannedCard.height).toBe(card.height)
+  expect(plannedTitle.y - plannedCard.y).toBeCloseTo(title.y - card.y, 1)
   await expect(link(page, 'Открыть каталог')).toHaveAttribute('href', '#/courses')
   await expect(link(page, 'График выбора дисциплин')).toHaveAttribute('href', 'https://electives.hse.ru/OF_GI')
   await expect(page.getByRole('textbox', { name: 'Спросить об активностях' })).toBeInViewport({ ratio: 1 })
@@ -135,9 +155,33 @@ test('профиль с планом и отмеченным посещение�
 test('поиск заменяет ввод точками и открывает экран со ссылками на событие и курс', async ({ page }) => {
   let finish: () => void = () => {}
   const waiting = new Promise<void>(resolve => { finish = resolve })
-  await page.route('**/api/activity-search', async route => { await waiting; await route.abort() })
+  await page.route('**/api/activity-search', async route => {
+    await waiting
+    await route.fulfill({ json: {
+      answer: 'Для первого знакомства с консалтингом подойдёт встреча. Для практики с данными начни с курса.',
+      results: [
+        { id: '1221086143', rationale: 'Познакомишься с первыми задачами консультанта.' },
+        { id: '1189299392', rationale: 'Потренируешься объяснять выводы по данным.' },
+      ],
+      sources: [
+        {
+          kind: 'event', id: '1221086143', title: 'YnP Talks: как начать карьеру в консалтинге',
+          url: 'https://extra.hse.ru/announcements/1221086143.html', date: '2 декабря · 18:30',
+          dateTime: '2026-12-02T18:30:00+03:00', location: 'Покровский бульвар, 11 · аудитория уточняется',
+          description: 'Кейс Клуб ВШЭ и «Яков и Партнеры» обсудят первые проекты.',
+        },
+        {
+          kind: 'course', id: '1189299392', title: chartName, url: 'https://www.hse.ru/edu/courses/1189299392',
+          courseType: 'elective', typeLabel: 'Факультатив', otherProgram: false,
+          campus: 'Москва', term: '3, 4 модуль', contactHours: 100, description: 'Работа с данными из CRM и ERP.',
+        },
+      ],
+    } })
+  })
   await openFeed(page)
+  const composer = page.getByRole('region', { name: 'Поиск по активностям' })
   const search = page.getByRole('textbox', { name: 'Спросить об активностях' })
+  const form = await composer.locator('form').elementHandle()
   await search.fill('События и курсы про консалтинг и инфографику')
   await expect(button(page, 'Найти активности')).toHaveCount(0)
   await expect(search).toHaveAttribute('enterkeyhint', 'search')
@@ -148,11 +192,13 @@ test('поиск заменяет ввод точками и открывает 
     await expect(loading.locator('span[aria-hidden="true"]')).toHaveCount(3)
     await expect(search).toHaveCount(0)
     await expect(button(page, 'Продиктовать «Спросить об активностях»')).toHaveCount(0)
+    expect(await form?.evaluate(element => element.isConnected)).toBe(true)
   } finally {
     finish()
   }
   const dialog = page.getByRole('dialog', { name: 'Результаты поиска' })
-  await expect(dialog.getByText('Подборка по каталогу')).toBeVisible()
+  await expect(dialog.getByText('Ответ ИИ')).toBeVisible()
+  await expect(dialog.getByRole('textbox', { name: 'Уточнить поиск' })).toBeVisible()
   await expect(dialog.getByRole('link', { name: 'Анонс ВШЭ' }))
     .toHaveAttribute('href', 'https://extra.hse.ru/announcements/1221086143.html')
   await expect(dialog.getByRole('link', { name: 'Курс на сайте ВШЭ' }))
@@ -164,6 +210,9 @@ test('поиск заменяет ввод точками и открывает 
 test('нижний поиск на узком экране оставляет последнее событие доступным', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Проверка на ширине 320 px')
   await page.setViewportSize({ width: 320, height: 610 })
+  await page.route('**/api/activity-search', route => route.fulfill({ json: {
+    answer: 'Что интереснее в каллиграфии — практика письма или история?', results: [], sources: [],
+  } }))
   await openFeed(page)
   const search = page.getByRole('textbox', { name: 'Спросить об активностях' })
   const lens = search.locator('..')
@@ -202,7 +251,7 @@ test('нижний поиск на узком экране оставляет п
     await expect(icon).toBeInViewport({ ratio: 1 })
     await icon.click({ trial: true })
   }
-  const lastEvent = page.getByRole('article').last()
+  const lastEvent = page.getByRole('region', { name: 'События ВШЭ' }).getByRole('article').last()
   const lastAction = lastEvent.getByRole('button', { name: 'Планирую', exact: true })
   const area = (await composer.boundingBox())!
   const action = (await lastAction.boundingBox())!
@@ -235,7 +284,7 @@ test('нижний поиск на узком экране оставляет п
   const scroll = await page.evaluate<number>('window.scrollY')
   await search.press('Enter')
   const dialog = page.getByRole('dialog', { name: 'Результаты поиска' })
-  await expect(dialog.getByText('По этому запросу нет совпадений в событиях и курсах ВШЭ.')).toBeVisible()
+  await expect(dialog.getByText('Что интереснее в каллиграфии — практика письма или история?')).toBeVisible()
   const grip = (await dialog.locator('[data-result-swipe]').boundingBox())!
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
   await page.mouse.down()
@@ -271,6 +320,14 @@ test('каталог курсов других ОП показывает про�
   await search.fill('Управление бизнесом')
   const course = page.getByRole('article', { name: 'Управление продуктом и продуктовая аналитика' })
   await expect(course).toBeVisible()
+  const notice = course.getByRole('button', { name: 'Условия посещения курса другой ОП' })
+  const card = (await course.boundingBox())!
+  const trigger = (await notice.boundingBox())!
+  expect(trigger.width).toBeGreaterThanOrEqual(44)
+  expect(trigger.height).toBeGreaterThanOrEqual(44)
+  expect(trigger.y - card.y).toBeLessThanOrEqual(12)
+  expect(card.x + card.width - trigger.x - trigger.width).toBeLessThanOrEqual(12)
+  await notice.click()
   await expect(course.getByText('Уточни возможность посещения вольнослушателем или согласуй с руководителем своей ОП')).toBeVisible()
   await expect(course.getByRole('link', { name: 'ОП «Управление бизнесом»' })).toHaveAttribute('href', 'https://www.hse.ru/ba/bba/')
   await capture(page, '20-program-courses.png')

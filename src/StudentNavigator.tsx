@@ -1,14 +1,17 @@
-import { Box, Button, Collapsible, Container, Flex, Heading, Link, Stack, Text, chakra } from '@chakra-ui/react'
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
+import { Box, Button, Container, Flex, Heading, Link, Stack, Text, chakra } from '@chakra-ui/react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { ActivitySearch } from './ActivitySearch.tsx'
+import { loadBrowserNavigatorCatalog } from './browserNavigatorCatalog.ts'
+import { catalogSearchWords } from './discovery.ts'
+import { isOtherProgram, orderCatalogCourses, type NavigatorCatalog } from './navigatorCatalog.ts'
 import { Campaign, CourseTile, EventTile } from './NavigatorCards.tsx'
 import { VoiceField } from './VoiceField.tsx'
 import {
-  campaignCourses, loadNavigatorCourses, matchesSearch, orderForContext, persistNavigator, restoreNavigator, usesStarterProfile,
-  type CourseChoice, type NavigatorCourse, type NavigatorState,
+  campaignCourses, orderForContext, persistNavigator, restoreNavigator, usesStarterProfile,
+  type CourseChoice, type NavigatorState,
 } from './studentNavigator.ts'
 import { officialCatalogUrl } from './officialCatalog.ts'
-import { eventCalendarUrl, studentEvents, type EventId } from './studentEvents.ts'
+import { studentEvents, type EventId } from './studentEvents.ts'
 
 type HeadingRef = RefObject<HTMLHeadingElement | null>
 const courseTypes = [['Все', 'all'], ['Факультативы', 'elective'], ['Другие ОП', 'program']] as const
@@ -101,53 +104,19 @@ function Intro({ stage, headingRef, onComplete }: {
   )
 }
 
-function EventFeed({ state, courses, headingRef, onCourse, onEvent }: {
+function EventFeed({ state, onEvent }: {
   state: NavigatorState
-  headingRef: HeadingRef
-  courses: readonly NavigatorCourse[]
-  onCourse: (id: string, choice: CourseChoice) => void
   onEvent: (id: EventId, next: 'planned' | undefined) => void
 }) {
-  const [search, setSearch] = useState('')
-  const events = orderForContext(studentEvents, state).filter(event =>
-    state.events[event.id] !== 'visited' && matchesSearch([event.title, event.category, event.description, event.location, event.keywords], search),
-  )
+  const events = orderForContext(studentEvents, state).filter(event => state.events[event.id] !== 'visited')
 
   return (
-    <Stack gap={{ base: '5', md: '10' }}>
-      <Heading as="h1" ref={headingRef} tabIndex={-1} srOnly>Твоя лента</Heading>
-      <Campaign state={state} courses={campaignCourses(courses, state)} onChoice={onCourse} />
-      <Stack as="section" aria-labelledby="events-heading" gap={{ base: '3', md: '4' }}>
-        <Collapsible.Root lazyMount unmountOnExit>
-          <Flex justify="space-between" align="center" wrap="wrap" gap="2">
-            <Heading as="h2" id="events-heading" size={{ base: 'xl', md: '3xl' }} fontWeight="semibold" letterSpacing="tight">События ВШЭ</Heading>
-            <Flex align="center" gap="2">
-              <Link href={eventCalendarUrl} target="_blank" rel="noreferrer" color="hse.fg" textDecoration="underline"
-                display="inline-flex" alignItems="center" minH="11" whiteSpace="nowrap" fontSize="sm"
-              >Календарь ВШЭ</Link>
-              <Collapsible.Trigger asChild>
-                <Button type="button" aria-label="Фильтр событий" size="sm" variant={search.trim() ? 'solid' : 'ghost'}
-                  colorPalette="hse" minW="11" minH="11" px="2" borderRadius="full">
-                  <chakra.svg aria-hidden="true" viewBox="0 0 24 24" boxSize="5" fill="none" stroke="currentColor" strokeWidth="1.7"
-                    strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16l-6 7v5l-4 2v-7z" /></chakra.svg>
-                  <Text as="span" display={{ base: 'none', md: 'inline' }}>Фильтр</Text>
-                </Button>
-              </Collapsible.Trigger>
-            </Flex>
-          </Flex>
-          <Collapsible.Content>
-            <Box maxW="xl" pt="2">
-              <VoiceField label="Поиск событий" placeholder="Название, тема или формат" value={search} setValue={setSearch} maxLength={120} search hideLabel />
-            </Box>
-          </Collapsible.Content>
-        </Collapsible.Root>
-        {!events.length && <Text color="catalog.muted">{search.trim() ? 'События не найдены. Попробуй другую тему.' : 'В ленте нет новых событий.'}</Text>}
-        <Stack gap={{ base: '3', md: '5' }}>
-          {events.map(event => <EventTile key={event.id} event={event} state={state} onStatus={status => onEvent(event.id, status)} />)}
-        </Stack>
+    <Stack as="section" aria-labelledby="events-heading" gap={{ base: '3', md: '4' }}>
+      <Heading as="h2" id="events-heading" size={{ base: 'xl', md: '3xl' }} fontWeight="semibold" letterSpacing="tight">События ВШЭ</Heading>
+      {!events.length && <Text color="catalog.muted">В ленте нет новых событий.</Text>}
+      <Stack gap={{ base: '3', md: '5' }}>
+        {events.map(event => <EventTile key={event.id} event={event} state={state} onStatus={status => onEvent(event.id, status)} />)}
       </Stack>
-      <NavigatorEdgeBlur edge="bottom" />
-      <ActivitySearch />
     </Stack>
   )
 }
@@ -155,18 +124,28 @@ function EventFeed({ state, courses, headingRef, onCourse, onEvent }: {
 function Courses({ state, headingRef, catalog, onChoice }: {
   state: NavigatorState
   headingRef: HeadingRef
-  catalog: readonly NavigatorCourse[] | 'unavailable' | null
+  catalog: NavigatorCatalog | 'unavailable' | null
   onChoice: (id: string, choice: CourseChoice) => void
 }) {
   const [search, setSearch] = useState('')
+  const deferredSearch = useDeferredValue(search)
   const [visible, setVisible] = useState(8)
   const [type, setType] = useState<(typeof courseTypes)[number][1]>('all')
-  const courses = catalog && catalog !== 'unavailable' ? orderForContext(catalog, state).filter(course =>
-    (type === 'all' || course.kind === type) && matchesSearch([
-      course.title, course.teacher ?? '', course.faculty ?? '', course.department ?? '', course.summary ?? '',
-      course.kind === 'program' ? `ОП ${course.programme.title}` : 'Факультатив',
-    ], search),
-  ) : []
+  const { about, goals } = state
+  const ranked = useMemo(() => {
+    if (!catalog || catalog === 'unavailable') return []
+    return orderCatalogCourses(catalog, { about, goals }).map(course => ({
+      course,
+      text: [course.title, course.teacher, course.faculty, course.department, course.summary, course.status,
+        course.kind === 'program' ? course.programme.title : undefined,
+      ].join(' ').toLowerCase().replaceAll('ё', 'е'),
+    }))
+  }, [catalog, about, goals])
+  const words = catalogSearchWords(deferredSearch, 1)
+  const courses = ranked.filter(({ course, text }) =>
+    (type === 'all' || (type === 'program' ? isOtherProgram(course) : course.kind === type))
+    && words.every(word => text.includes(word)),
+  ).map(({ course }) => course)
 
   return (
     <Stack gap="6">
@@ -195,7 +174,7 @@ function Courses({ state, headingRef, catalog, onChoice }: {
       )}
       {catalog === null && <Text role="status" color="catalog.muted">Загружаем курсы ВШЭ…</Text>}
       {catalog === 'unavailable' && <Text role="alert" color="catalog.muted">Каталог не загрузился. Открой его на сайте ВШЭ.</Text>}
-      {Array.isArray(catalog) && !courses.length && <Text color="catalog.muted">Курсы не найдены. Попробуй другое название или тему.</Text>}
+      {catalog && catalog !== 'unavailable' && !courses.length && <Text color="catalog.muted">Курсы не найдены. Попробуй другое название или тему.</Text>}
       <Stack gap="4">
         {courses.slice(0, visible).map(course => <CourseTile key={course.id} course={course} state={state}
           onChoice={choice => onChoice(course.id, choice)} />)}
@@ -263,16 +242,17 @@ function Profile({ state, headingRef, onSave }: {
 export function StudentNavigator({ hash }: { hash: string }) {
   const [state, setState] = useState(restoreNavigator)
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const [catalog, setCatalog] = useState<readonly NavigatorCourse[] | 'unavailable' | null>(null)
+  const [catalog, setCatalog] = useState<NavigatorCatalog | 'unavailable' | null>(null)
   const ready = state.stage === 'ready'
   const route = hash === '#/official' || hash === '#/courses' ? '#/courses' : hash === '#/profile' ? '#/profile' : '#/home'
+  const home = ready && route === '#/home'
   const screen = state.stage === 'ready' ? route : state.stage
   const previousScreen = useRef(screen)
 
   useEffect(() => {
     if (!ready) return
     let active = true
-    void loadNavigatorCourses().then(
+    void loadBrowserNavigatorCatalog().then(
       courses => { if (active) setCatalog(courses) },
       () => { if (active) setCatalog('unavailable') },
     )
@@ -316,7 +296,7 @@ export function StudentNavigator({ hash }: { hash: string }) {
     >
       {ready && <NavigatorNavigation route={route} />}
 
-      <Container as="main" maxW={ready ? '52rem' : '44rem'} px={{ base: '4', md: '6' }}
+      <Container as="main" maxW={home ? 'none' : ready ? '52rem' : '44rem'} px={home ? '0' : { base: '4', md: '6' }}
         pt={{ base: '5', md: '14' }}
         pb={ready && route === '#/home' ? 'max(0.5rem, env(safe-area-inset-bottom))' : 'max(2.5rem, env(safe-area-inset-bottom))'}>
         {state.stage === 'login' && (
@@ -331,9 +311,17 @@ export function StudentNavigator({ hash }: { hash: string }) {
         {(state.stage === 'about' || state.stage === 'goals') && (
           <Intro key={state.stage} stage={state.stage} headingRef={headingRef} onComplete={finishIntro} />
         )}
-        {ready && route === '#/home' && (
-          <EventFeed state={state} courses={Array.isArray(catalog) ? catalog : []}
-            headingRef={headingRef} onCourse={chooseCourse} onEvent={changeEvent} />
+        {home && (
+          <>
+            <Heading as="h1" ref={headingRef} tabIndex={-1} srOnly>Твоя лента</Heading>
+            <Campaign state={state} courses={campaignCourses(catalog && catalog !== 'unavailable' ? catalog.courses : [], state)}
+              onChoice={chooseCourse} />
+            <Container maxW="52rem" px={{ base: '4', md: '6' }} pt={{ base: '5', md: '10' }}>
+              <EventFeed state={state} onEvent={changeEvent} />
+            </Container>
+            <NavigatorEdgeBlur edge="bottom" />
+            <ActivitySearch />
+          </>
         )}
         {ready && route === '#/courses' && <Courses state={state} catalog={catalog} headingRef={headingRef} onChoice={chooseCourse} />}
         {state.stage === 'ready' && route === '#/profile' && (

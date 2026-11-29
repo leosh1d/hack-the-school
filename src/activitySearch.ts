@@ -1,4 +1,5 @@
 import { catalogSearchWords } from './discovery.ts'
+import { courseBenefit, courseTypeLabel, isOtherProgram } from './navigatorCatalog.ts'
 import { announcementUrl, studentEvents, type StudentEvent } from './studentEvents.ts'
 import type { NavigatorCourse } from './studentNavigator.ts'
 
@@ -9,10 +10,9 @@ const resultLimit = 4
 type ActivitySource = { id: string; title: string; url: string; description: string; rationale: string }
 export type ActivityCandidate = ActivitySource & (
   | { kind: 'event'; date: string; dateTime: string; location: string }
-  | { kind: 'course'; courseType: NavigatorCourse['kind']; campus: string; term?: string; programme?: string; contactHours?: number }
+  | { kind: 'course'; courseType: NavigatorCourse['kind']; typeLabel: string; otherProgram: boolean; campus: string; term?: string; programme?: string; contactHours?: number }
 )
 type ActivityMatch = { id: string; rationale: string }
-export type ActivityAnswer = { mode: 'local' | 'model'; results: ActivityMatch[] }
 
 const searchNoise = /^(мероприят|активност|событ|какие|покаж|посовет|куда|пойти|сходи|студент|вшэ|вышк|этой|следующ|недел|ноябр|декабр|сегодня|завтра|будет|намеча)/u
 const moscowDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' })
@@ -78,8 +78,8 @@ function rankCourses(question: string, courses: readonly NavigatorCourse[], requ
   const groups = normalized.split(mixed ? /\s+(?:и|или)\s+|,/u : /\s+или\s+|,/u)
     .map(part => catalogSearchWords(part).filter(word => !searchNoise.test(word) && !courseNoise.test(word)))
     .filter(terms => terms.length)
-  const kind = otherProgramMention.test(question) ? 'program' : electiveMention.test(question) ? 'elective' : undefined
-  const available = kind ? courses.filter(course => course.kind === kind) : courses
+  const available = otherProgramMention.test(question) ? courses.filter(isOtherProgram)
+    : electiveMention.test(question) ? courses.filter(course => course.kind === 'elective') : courses
   if (!groups.length) return requested ? available.slice(0, resultLimit) : []
 
   return available.map(course => {
@@ -112,31 +112,53 @@ export function retrieveActivityCandidates(question: string, courses: readonly N
   const results: ActivityCandidate[] = []
   for (let index = 0; index < resultLimit && results.length < resultLimit; index++) {
     const event = events[index]
-    if (event) results.push({
-      kind: 'event', id: event.id, title: event.title, url: announcementUrl(event.id),
-      date: event.date, dateTime: event.dateTime, location: event.location,
-      description: event.description, rationale: event.benefit,
-    })
+    if (event) results.push(eventCandidate(event))
     const course = matchingCourses[index]
-    if (course && results.length < resultLimit) results.push({
-      kind: 'course', courseType: course.kind, id: course.id, title: course.title, url: course.url,
-      campus: course.campus, term: course.term, programme: course.kind === 'program' ? course.programme.title : undefined,
-      contactHours: course.contactHours, description: course.summary ?? '',
-      rationale: course.starterReason ?? course.summary ?? 'Содержание и условия уточни в карточке курса ВШЭ.',
-    })
+    if (course && results.length < resultLimit) results.push(courseCandidate(course, question))
   }
   return results
 }
 
-export function localActivityAnswer(candidates: readonly ActivityCandidate[]): ActivityAnswer {
+function eventCandidate(event: StudentEvent): ActivityCandidate {
   return {
-    mode: 'local',
-    results: candidates.map(({ id, rationale }) => ({ id, rationale })),
+    kind: 'event', id: event.id, title: event.title, url: announcementUrl(event.id),
+    date: event.date, dateTime: event.dateTime, location: event.location,
+    description: event.description, rationale: event.benefit,
   }
 }
 
+function courseCandidate(course: NavigatorCourse, question: string): ActivityCandidate {
+  return {
+    kind: 'course', courseType: course.kind, typeLabel: courseTypeLabel(course), id: course.id, title: course.title, url: course.url,
+    campus: course.campus, term: course.term, otherProgram: isOtherProgram(course),
+    programme: course.kind === 'program' ? course.programme.title : undefined,
+    contactHours: course.contactHours, description: course.summary ?? '',
+    rationale: courseBenefit(course, { about: '', goals: question }).text,
+  }
+}
+
+const earlierChoice = /из\s+(?:этих|них)|об\s+этом|про\s+этот|сравни\s+(?:их|эти)|эти\s+(?:курсы|события)|(?:первый|второй)\s+курс(?=[.!?]?\s*$)/iu
+const earlierPronoun = /(?:^|[^\p{L}])(?:у|для|насч[её]т|относительно|про|о|об)\s+(?:него|не[её]|них|этого|этой)(?!\p{L})|^\s*а\s+(?:он|она|они)(?!\p{L})/iu
+const earlierOrdinal = /(?:^|[^\p{L}])(?:перв|втор|трет(?:ь)?|четв[её]рт|последн)(?:ый|ий|ой|ая|я|ое|е|ого|его|ому|ему|ом|ем|ём|ую|ю|ым|им|ей)(?!\p{L})(?!\s+(?:курс|модул|семестр|волн|год)\p{L}*)/iu
+
+export function retrieveConversationCandidates(
+  question: string, courses: readonly NavigatorCourse[], previousIds: readonly string[] = [],
+) {
+  const refersBack = [earlierChoice, earlierPronoun, earlierOrdinal].some(pattern => pattern.test(question))
+  if (!previousIds.length || !refersBack) return retrieveActivityCandidates(question, courses)
+  const previous = previousIds.slice(0, resultLimit).flatMap(id => {
+    const event = studentEvents.find(item => item.id === id)
+    if (event) return [eventCandidate(event)]
+    const course = courses.find(item => item.id === id)
+    return course ? [courseCandidate(course, question)] : []
+  })
+  return previous.length
+    ? [...new Map(previous.map(candidate => [candidate.id, candidate])).values()]
+    : retrieveActivityCandidates(question, courses)
+}
+
 export function readActivityResults(value: unknown, sourceIds: readonly string[]) {
-  if (!Array.isArray(value) || !value.length || value.length > resultLimit) return null
+  if (!Array.isArray(value) || value.length > resultLimit) return null
   const unused = new Set(sourceIds)
   const results: ActivityMatch[] = []
   for (const item of value) {

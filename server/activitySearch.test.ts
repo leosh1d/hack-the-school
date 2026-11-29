@@ -10,16 +10,16 @@ function modelResponse(sourceId: string, rationale = 'Встреча о перв
   return Response.json({
     output: [{ type: 'message', content: [{
       type: 'output_text',
-      text: JSON.stringify({ results: [{ id: sourceId, rationale }] }),
+      text: JSON.stringify({ answer: 'Вот подходящий вариант.', results: [{ id: sourceId, rationale }] }),
     }] }],
   })
 }
 
 test('для Luna задаёт низкое усилие рассуждения', async () => {
   const request = vi.fn<typeof fetch>().mockResolvedValue(modelResponse(selectedId))
-  const answer = await answerActivityQuestion(question, { apiKey: 'mock-key', request })
+  const answer = await answerActivityQuestion({ question }, { apiKey: 'mock-key', request })
 
-  expect(answer.mode).toBe('model')
+  expect(answer?.answer).toBe('Вот подходящий вариант.')
   expect(JSON.parse(request.mock.calls[0][1]?.body as string)).toMatchObject({
     model: 'gpt-6-luna',
     reasoning: { effort: 'low' },
@@ -29,10 +29,11 @@ test('для Luna задаёт низкое усилие рассуждения'
 
 test('генерирует ответ с допустимым источником и передаёт модели только вопрос и найденные анонсы', async () => {
   const request = vi.fn<typeof fetch>().mockResolvedValue(modelResponse(selectedId))
-  const answer = await answerActivityQuestion(question, { apiKey: 'mock-key', model: 'test-model', request })
+  const answer = await answerActivityQuestion({ question }, { apiKey: 'mock-key', model: 'test-model', request })
 
-  expect(answer).toEqual({
-    mode: 'model', results: [{ id: selectedId, rationale: 'Встреча о первых шагах в консалтинге.' }],
+  expect(answer).toMatchObject({
+    answer: 'Вот подходящий вариант.', results: [{ id: selectedId, rationale: 'Встреча о первых шагах в консалтинге.' }],
+    sources: [{ id: selectedId, url: 'https://extra.hse.ru/announcements/1221086143.html' }],
   })
   const [url, options] = request.mock.calls[0]
   expect(url).toBe('https://api.openai.com/v1/responses')
@@ -43,50 +44,40 @@ test('генерирует ответ с допустимым источнико
   const input = JSON.parse(body.input)
   expect(input).toEqual({
     question,
+    previousQuestions: [],
     candidates: [expect.objectContaining({ id: selectedId, kind: 'event', location: expect.stringContaining('Покровский') })],
   })
   expect(body.text.format.schema.properties.results.items.properties.id.enum).toEqual([selectedId])
 })
 
-test('возвращает локальные факты при неизвестной цитате, сбое модели и без ключа', async () => {
-  const request = vi.fn<typeof fetch>().mockResolvedValue(modelResponse('unknown-source'))
-  const local = await answerActivityQuestion(question, { request })
-  expect(request).not.toHaveBeenCalled()
-  expect(local).toMatchObject({ mode: 'local', results: [{ id: selectedId }] })
-  expect(await answerActivityQuestion(question, { apiKey: 'mock-key', request })).toEqual(local)
-  request.mockResolvedValue(modelResponse(selectedId, 'Запись открыта. Приходи к 17:00.'))
-  expect(await answerActivityQuestion(question, { apiKey: 'mock-key', request })).toEqual(local)
+test('отклоняет обещания записи и неподтверждённые даты', async () => {
+  const request = vi.fn<typeof fetch>().mockResolvedValue(modelResponse(selectedId, 'Запись открыта. Приходи к 17:00.'))
+  expect(await answerActivityQuestion({ question }, { apiKey: 'mock-key', request })).toBeNull()
   request.mockRejectedValue(new Error('timeout'))
-  expect(await answerActivityQuestion(question, { apiKey: 'mock-key', request })).toEqual(local)
-})
-
-test('не вызывает модель, если поиск по анонсам пуст', async () => {
-  const request = vi.fn<typeof fetch>()
-  expect(await answerActivityQuestion('Китайская каллиграфия', { apiKey: 'mock-key', request }))
-    .toEqual({ mode: 'local', results: [] })
-  expect(request).not.toHaveBeenCalled()
+  expect(await answerActivityQuestion({ question }, { apiKey: 'mock-key', request })).toBeNull()
 })
 
 test('находит курсы в естественном русском запросе и умеет смешивать их с событиями', async () => {
-  const courseOnly = await answerActivityQuestion('Какой курс выбрать по продуктовой аналитике?', {})
-  expect(courseOnly.results[0].id).toBe('1189260444')
-  const naturalGoal = await answerActivityQuestion('Хочу изучать продуктовую аналитику — какие есть курсы?', {})
-  expect(naturalGoal.results[0].id).toBe('1189260444')
+  const courses = await loadNavigatorCourses()
+  const courseOnly = retrieveActivityCandidates('Какой курс выбрать по продуктовой аналитике?', courses)
+  expect(courseOnly[0].id).toBe('1189260444')
+  const naturalGoal = retrieveActivityCandidates('Хочу изучать продуктовую аналитику — какие есть курсы?', courses)
+  expect(naturalGoal[0].id).toBe('1189260444')
   for (const question of ['Факультатив по ML', 'Посоветуй факультатив по ML', 'Порекомендуй факультатив по ML']) {
-    const foundations = await answerActivityQuestion(question, {})
-    expect(foundations.results[0].id).toBe('1189299671')
+    const foundations = retrieveActivityCandidates(question, courses)
+    expect(foundations[0].id).toBe('1189299671')
   }
-  const mixed = await answerActivityQuestion('События и курсы про консалтинг и инфографику', {})
-  expect(mixed.results.map(result => result.id)).toEqual(expect.arrayContaining([selectedId, '1189299392']))
-  const dated = await answerActivityQuestion('Какие события 8 декабря 2026?', {})
-  expect(dated.results.map(result => result.id)).toEqual(['1221726587'])
+  const mixed = retrieveActivityCandidates('События и курсы про консалтинг и инфографику', courses)
+  expect(mixed.map(result => result.id)).toEqual(expect.arrayContaining([selectedId, '1189299392']))
+  const dated = retrieveActivityCandidates('Какие события 8 декабря 2026?', courses)
+  expect(dated.map(result => result.id)).toEqual(['1221726587'])
 })
 
 test('валидирует результат ИИ по идентификатору официального курса', async () => {
   const id = '1189260444'
   const request = vi.fn<typeof fetch>().mockResolvedValue(modelResponse(id))
-  expect(await answerActivityQuestion('Курс по продуктовой аналитике', { apiKey: 'mock-key', request }))
-    .toMatchObject({ mode: 'model', results: [{ id }] })
+  expect(await answerActivityQuestion({ question: 'Курс по продуктовой аналитике' }, { apiKey: 'mock-key', request }))
+    .toMatchObject({ results: [{ id }], sources: [{ id }] })
   const body = JSON.parse(request.mock.calls[0][1]?.body as string)
   expect(JSON.parse(body.input).candidates[0]).toMatchObject({ kind: 'course', id })
 })

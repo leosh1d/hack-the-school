@@ -26,14 +26,17 @@ const starterProfile: Context = {
   goals: 'Хочу развиваться в продуктовом ML и рассматриваю работу в Яндексе.',
 }
 
-function personalContext({ about, goals }: Context) {
+export function personalContext({ about, goals }: Context) {
   return [about.trim() === starterProfile.about ? '' : about.trim(), goals.trim() === starterProfile.goals ? '' : goals.trim()]
     .filter(Boolean).join(' ')
 }
 
-function contextTopics(context: Context) {
-  const text = personalContext(context)
+export function topicsForText(text: string) {
   return (Object.keys(interestWords) as Topic[]).filter(topic => interestWords[topic].test(text))
+}
+
+function contextTopics(context: Context) {
+  return topicsForText(personalContext(context))
 }
 
 export function usesStarterProfile(context: Context) {
@@ -94,13 +97,20 @@ const starterCourseDetails: Record<string, { starterPriority: number; starterRea
   },
 }
 
+export type CourseAdvice = { text: string; preparation?: string }
+
 export type NavigatorCourse = OfficialCourse & Recommendation & {
   teacher?: string
   summary?: string
   starterReason?: string
+  level?: string
+  generatedReason?: CourseAdvice
+  teacherPortraits?: Record<string, string>
+  campaignEligible?: boolean
 } & (
   | { kind: 'elective' }
   | { kind: 'program'; programme: { title: string; url: string }; year?: string }
+  | { kind: 'catalog' }
 )
 export type EventProgress = 'planned' | 'visited'
 export type CourseChoice = 'saved' | 'skipped'
@@ -188,7 +198,7 @@ export function orderForContext<Item extends Recommendation>(items: readonly Ite
 
 export function campaignCourses(courses: readonly NavigatorCourse[], context: NavigatorState) {
   const relevant = courses.filter(course => {
-    if (course.kind !== 'elective') return false
+    if (course.kind !== 'elective' || course.campaignEligible === false) return false
     const modules = courseModules(course.term)
     return modules.length > 0 && modules.every(module => module === '3' || module === '4')
   })
@@ -199,10 +209,4 @@ export function campaignCourses(courses: readonly NavigatorCourse[], context: Na
 export function reasonForContext(item: Recommendation, context: Context) {
   const interests = contextTopics(context)
   return item.topics.filter(topic => interests.includes(topic)).map(topic => topics[topic]).join(' · ')
-}
-
-export function matchesSearch(fields: readonly string[], query: string) {
-  const words = catalogSearchWords(query, 1)
-  const target = fields.join(' ').toLowerCase().replaceAll('ё', 'е')
-  return words.every(word => target.includes(word))
 }

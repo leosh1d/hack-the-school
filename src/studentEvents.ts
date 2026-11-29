@@ -100,5 +100,4 @@ export const studentEvents = [
 
 export type StudentEvent = (typeof studentEvents)[number]
 export type EventId = StudentEvent['id']
-export const eventCalendarUrl = 'https://extra.hse.ru/announcements/stud/'
 export const announcementUrl = (id: EventId) => `https://extra.hse.ru/announcements/${id}.html`

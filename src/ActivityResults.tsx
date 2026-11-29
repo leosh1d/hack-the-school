@@ -1,22 +1,46 @@
-import { Box, Button, Container, Drawer, Flex, Heading, Link, Portal, Stack, Text, chakra } from '@chakra-ui/react'
-import { useRef, type PointerEvent } from 'react'
-import type { ActivityAnswer, ActivityCandidate } from './activitySearch.ts'
-import { programCourseParticipation } from './studentNavigator.ts'
+import { Box, Button, Container, Drawer, Flex, Portal, Text, chakra } from '@chakra-ui/react'
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { ActivityDiscussion } from './ActivityDiscussion.tsx'
+import { maxActivityQuestionLength } from './activitySearch.ts'
+import type { ActivityTurn } from './useActivityConversation.ts'
+import { VoiceField } from './VoiceField.tsx'
 
-export type ActivitySearchResult = {
-  question: string
-  answer: ActivityAnswer
-  candidates: ActivityCandidate[]
-}
-
-export function ActivityResults({ result, open, onClose, finalFocusEl }: {
-  result: ActivitySearchResult | null
+export function ActivityResults({ turns, open, onClose, onFollowUp, onRetry, finalFocusEl }: {
+  turns: ActivityTurn[]
   open: boolean
   onClose: () => void
+  onFollowUp: (question: string) => void
+  onRetry: () => void
   finalFocusEl: () => HTMLElement | null
 }) {
   const closeRef = useRef<HTMLButtonElement>(null)
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null)
+
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const latestRef = useRef<HTMLDivElement>(null)
+  const followUpRef = useRef<HTMLInputElement>(null)
+  const [input, setInput] = useState('')
+  const waiting = turns.at(-1)?.status === 'waiting'
+
+  useEffect(() => {
+    if (!open || turns.length < 2 || !bodyRef.current || !latestRef.current) return
+    const body = bodyRef.current
+    body.scrollTop += latestRef.current.getBoundingClientRect().top - body.getBoundingClientRect().top - 16
+  }, [open, turns])
+
+  function continueSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const question = input.trim()
+    if (!question || waiting) return
+    followUpRef.current?.blur()
+    setInput('')
+    onFollowUp(question)
+  }
+
+  function close() {
+    setInput('')
+    onClose()
+  }
 
   function startSwipe(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return
@@ -29,11 +53,11 @@ export function ActivityResults({ result, open, onClose, finalFocusEl }: {
     swipe.current = null
     if (!origin || origin.id !== event.pointerId) return
     const distance = event.clientY - origin.y
-    if (distance > 64 && distance > Math.abs(event.clientX - origin.x) * 1.5) onClose()
+    if (distance > 64 && distance > Math.abs(event.clientX - origin.x) * 1.5) close()
   }
 
   return (
-    <Drawer.Root open={open} onOpenChange={({ open }) => { if (!open) onClose() }}
+    <Drawer.Root open={open} onOpenChange={({ open }) => { if (!open) close() }}
       placement="bottom" size="full" initialFocusEl={() => closeRef.current} finalFocusEl={finalFocusEl}
       lazyMount unmountOnExit>
       <Portal>
@@ -59,57 +83,24 @@ export function ActivityResults({ result, open, onClose, finalFocusEl }: {
                 </Drawer.CloseTrigger>
               </Drawer.Header>
             </Box>
-            <Drawer.Body p="0" minH="0" overscrollBehavior="contain">
-              {result && (
-                <Container maxW="52rem" px={{ base: '4', md: '6' }} pt={{ base: '4', md: '8' }}
-                  pb="max(2rem, env(safe-area-inset-bottom))">
-                  <Stack gap="4">
-                    <Stack gap="1">
-                      <Text color="gsb.fg" fontSize="sm" fontWeight="semibold">
-                        {result.answer.mode === 'model' ? 'Подборка ИИ' : 'Подборка по каталогу'}
-                      </Text>
-                      <Drawer.Description color="catalog.muted" overflowWrap="anywhere">{result.question}</Drawer.Description>
-                    </Stack>
-                    {!result.answer.results.length && (
-                      <Text>По этому запросу нет совпадений в событиях и курсах ВШЭ.</Text>
-                    )}
-                    {result.answer.results.map(item => {
-                      const source = result.candidates.find(candidate => item.id === candidate.id)
-                      if (!source) return null
-                      return (
-                        <Stack key={source.id} as="article" layerStyle="navigatorSurface" gap="2" p={{ base: '4', md: '6' }}>
-                          <Text fontSize="xs" fontWeight="semibold" color="gsb.fg">
-                            {source.kind === 'event' ? 'Событие' : source.courseType === 'elective' ? 'Факультатив' : 'Курс другой ОП'}
-                          </Text>
-                          <Heading as="h3" size="lg">{source.title}</Heading>
-                          <Flex gapX="3" gapY="1" wrap="wrap" color="catalog.muted" fontSize="sm">
-                            {source.kind === 'event'
-                              ? <><chakra.time dateTime={source.dateTime}>{source.date}</chakra.time><Text>{source.location}</Text></>
-                              : <Text>{[source.campus, source.term, source.programme,
-                                source.contactHours !== undefined ? `${source.contactHours} контактных ч` : undefined,
-                              ].filter(Boolean).join(' · ')}</Text>}
-                          </Flex>
-                          {source.description && source.description !== item.rationale && <Text>{source.description}</Text>}
-                          <Stack gap="1" fontSize="sm" bg="hse.50" borderRadius="lg" px="3" py="2">
-                            <Text fontWeight="semibold" color="hse.fg">Почему подходит</Text>
-                            <Text overflowWrap="anywhere">{item.rationale}</Text>
-                          </Stack>
-                          {source.kind === 'course' && source.courseType === 'program' && (
-                            <Text color="hse.fg" fontSize="sm" ps="3" borderStartWidth="2px" borderColor="gsb.200">
-                              {programCourseParticipation}
-                            </Text>
-                          )}
-                          <Link alignSelf="start" minH="11" display="inline-flex" alignItems="center"
-                            color="hse.fg" textDecoration="underline" href={source.url} target="_blank" rel="noreferrer">
-                            {source.kind === 'event' ? 'Анонс ВШЭ' : 'Курс на сайте ВШЭ'}
-                          </Link>
-                        </Stack>
-                      )
-                    })}
-                  </Stack>
-                </Container>
-              )}
+            <Drawer.Body ref={bodyRef} p="0" minH="0" overscrollBehavior="contain">
+              <Container maxW="52rem" px={{ base: '4', md: '6' }} py={{ base: '4', md: '8' }}>
+                <ActivityDiscussion turns={turns} latestRef={latestRef} onRetry={onRetry} />
+              </Container>
             </Drawer.Body>
+            <Drawer.Footer bg="catalog.surface" borderTopWidth="1px" borderColor="catalog.border"
+              px="0" pt="3" pb="max(0.75rem, env(safe-area-inset-bottom))">
+              <Container maxW="52rem" px={{ base: '4', md: '6' }}>
+                <chakra.form onSubmit={continueSearch}>
+                  {waiting ? <Text aria-hidden="true" minH="50px" display="flex" alignItems="center" color="catalog.muted">
+                    ИИ готовит ответ…
+                  </Text> : (
+                    <VoiceField label="Уточнить поиск" placeholder="Спроси ещё" value={input} setValue={setInput}
+                      hideLabel enterKeyHint="send" inputRef={followUpRef} maxLength={maxActivityQuestionLength} />
+                  )}
+                </chakra.form>
+              </Container>
+            </Drawer.Footer>
           </Drawer.Content>
         </Drawer.Positioner>
       </Portal>
