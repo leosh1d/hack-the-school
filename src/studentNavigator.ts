@@ -21,13 +21,23 @@ const interestWords: Record<Topic, RegExp> = {
 const starterTopics: readonly Topic[] = ['business', 'data', 'tech']
 type Context = Pick<NavigatorState, 'about' | 'goals'>
 type Recommendation = { title: string; topics: readonly Topic[]; starterPriority?: number }
-
-function contextTopics({ about, goals }: Context) {
-  return (Object.keys(interestWords) as Topic[]).filter(topic => interestWords[topic].test(`${about} ${goals}`))
+const starterProfile: Context = {
+  about: 'Учусь на 2-м курсе «Бизнес-информатики» в ВШЭ. Учился в Лицее НИУ ВШЭ на математико-экономическом направлении. Поступил по олимпиаде по экономике.',
+  goals: 'Хочу развиваться в продуктовом ML и рассматриваю работу в Яндексе.',
 }
 
-export function usesStarterProfile({ about, goals }: Context) {
-  return !about.trim() && !goals.trim()
+function personalContext({ about, goals }: Context) {
+  return [about.trim() === starterProfile.about ? '' : about.trim(), goals.trim() === starterProfile.goals ? '' : goals.trim()]
+    .filter(Boolean).join(' ')
+}
+
+function contextTopics(context: Context) {
+  const text = personalContext(context)
+  return (Object.keys(interestWords) as Topic[]).filter(topic => interestWords[topic].test(text))
+}
+
+export function usesStarterProfile(context: Context) {
+  return !personalContext(context)
 }
 
 const courseDetails: Record<string, { teacher: string; summary: string }> = {
@@ -103,7 +113,7 @@ export type NavigatorState = {
   courses: Partial<Record<string, CourseChoice>>
 }
 
-const emptyState: NavigatorState = { stage: 'login', about: '', goals: '', events: {}, courses: {} }
+const initialState: NavigatorState = { stage: 'login', ...starterProfile, events: {}, courses: {} }
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -112,7 +122,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 export function restoreNavigator(): NavigatorState {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(navigatorStorageKey) ?? 'null')
-    if (!isObject(saved)) return emptyState
+    if (!isObject(saved)) return initialState
     const events: NavigatorState['events'] = {}
     const courses: NavigatorState['courses'] = {}
     if (isObject(saved.events)) {
@@ -126,14 +136,23 @@ export function restoreNavigator(): NavigatorState {
         if (/^\d+$/u.test(id) && (choice === 'saved' || choice === 'skipped')) courses[id] = choice
       }
     }
+    const about = typeof saved.about === 'string' ? saved.about : ''
+    const goals = typeof saved.goals === 'string' ? saved.goals : ''
+    const context = saved.profileInitialized === true || about.trim() || goals.trim() ? { about, goals } : starterProfile
     return {
       stage: saved.stage === 'about' || saved.stage === 'goals' || saved.stage === 'ready' ? saved.stage : 'login',
-      about: typeof saved.about === 'string' ? saved.about : '',
-      goals: typeof saved.goals === 'string' ? saved.goals : '',
-      events, courses,
+      ...context, events, courses,
     }
   } catch {
-    return emptyState
+    return initialState
+  }
+}
+
+export function persistNavigator(state: NavigatorState) {
+  try {
+    localStorage.setItem(navigatorStorageKey, JSON.stringify({ ...state, profileInitialized: true }))
+  } catch {
+    // The prototype also runs without browser storage.
   }
 }
 
@@ -151,7 +170,7 @@ export async function loadNavigatorCourses(): Promise<NavigatorCourse[]> {
 export function orderForContext<Item extends Recommendation>(items: readonly Item[], context: Context) {
   const starter = usesStarterProfile(context)
   const activeTopics = starter ? starterTopics : contextTopics(context)
-  const contextWords = new Set(catalogSearchWords(`${context.about} ${context.goals}`, 4))
+  const contextWords = new Set(catalogSearchWords(personalContext(context), 4))
   return items.map(item => {
     const matches = item.topics.filter(topic => activeTopics.includes(topic)).length
     const priority = item.starterPriority ?? 0

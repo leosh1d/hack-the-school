@@ -4,7 +4,7 @@ import { ActivitySearch } from './ActivitySearch.tsx'
 import { Campaign, CourseTile, EventTile } from './NavigatorCards.tsx'
 import { VoiceField } from './VoiceField.tsx'
 import {
-  campaignCourses, loadNavigatorCourses, matchesSearch, navigatorStorageKey, orderForContext, restoreNavigator, usesStarterProfile,
+  campaignCourses, loadNavigatorCourses, matchesSearch, orderForContext, persistNavigator, restoreNavigator, usesStarterProfile,
   type CourseChoice, type NavigatorCourse, type NavigatorState,
 } from './studentNavigator.ts'
 import { officialCatalogUrl } from './officialCatalog.ts'
@@ -228,11 +228,11 @@ function Profile({ state, headingRef, onSave }: {
       <chakra.form onSubmit={submit}>
         <Stack layerStyle="navigatorSurface" p={{ base: '4', md: '7' }} gap="5">
           <Heading as="h2" size="xl">Интересы и цели</Heading>
-          {usesStarterProfile(state) && (
-            <Text color="catalog.muted" fontSize="sm">Стартовый профиль · Бизнес-информатика, машинное обучение и продуктовая разработка</Text>
+          {usesStarterProfile(state) && (state.about || state.goals) && (
+            <Text color="catalog.muted" fontSize="sm">Стартовый профиль</Text>
           )}
-          <VoiceField label="О себе" placeholder="Чем занимаешься и что хочешь попробовать" value={about} setValue={setAbout} multiline />
-          <VoiceField label="Карьерные цели" placeholder="Какие навыки хочешь развить" value={goals} setValue={setGoals} multiline />
+          <VoiceField label="О себе" placeholder="Чем занимаешься и что хочешь попробовать" value={about} setValue={setAbout} multiline autoGrow />
+          <VoiceField label="Карьерные цели" placeholder="Какие навыки хочешь развить" value={goals} setValue={setGoals} multiline autoGrow />
           <Flex align="center" wrap="wrap" gap="3">
             <Button type="submit" colorPalette="hse" minH="12" borderRadius="xl" disabled={!changed}>Сохранить профиль</Button>
             {saved && !changed && <Text role="status" color="hse.fg">Профиль сохранён.</Text>}
@@ -280,11 +280,7 @@ export function StudentNavigator({ hash }: { hash: string }) {
   }, [ready])
 
   useEffect(() => {
-    try {
-      localStorage.setItem(navigatorStorageKey, JSON.stringify(state))
-    } catch {
-      // The prototype also runs without browser storage.
-    }
+    persistNavigator(state)
   }, [state])
 
   useEffect(() => {
@@ -295,10 +291,10 @@ export function StudentNavigator({ hash }: { hash: string }) {
 
   function finishIntro(answer: string) {
     if (state.stage === 'about') {
-      setState({ ...state, about: answer, stage: 'goals' })
+      setState({ ...state, about: answer || state.about, stage: 'goals' })
     } else {
       if (window.location.hash) window.location.hash = '#/home'
-      setState({ ...state, goals: answer, stage: 'ready' })
+      setState({ ...state, goals: answer || state.goals, stage: 'ready' })
     }
   }
 
