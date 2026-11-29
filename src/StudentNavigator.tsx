@@ -93,7 +93,7 @@ function Intro({ stage, headingRef, onComplete }: {
         <Text color="gsb.fg" fontSize="sm" fontWeight="semibold">Шаг {about ? '1' : '2'} из 2 · По желанию</Text>
         <PageHeading headingRef={headingRef} title={about ? 'Расскажи о себе' : 'Какие у тебя карьерные цели?'}
           description={about ? 'Твои интересы помогут подобрать события и факультативы.' : 'Лента учтёт навыки, которые ты хочешь применить или развить.'} />
-        <VoiceField label={about ? 'О себе' : 'Карьерные цели'} value={answer} setValue={setAnswer} multiline hideLabel
+        <VoiceField label={about ? 'О себе' : 'Карьерные цели'} value={answer} setValue={setAnswer} multiline hideLabel resize="none"
           placeholder={about ? 'Например, интересуюсь аналитикой и студенческими проектами' : 'Например, хочу научиться проводить интервью с клиентами'} />
         <Flex gap="2" justify={{ base: 'space-between', md: 'start' }} wrap="wrap">
           <Button type="button" variant="ghost" colorPalette="hse" minH="12" onClick={() => onComplete('')}>Пропустить</Button>

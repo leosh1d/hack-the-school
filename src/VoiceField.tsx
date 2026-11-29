@@ -28,7 +28,7 @@ type SpeechPlatform = {
 }
 
 export function VoiceField({
-  label, placeholder, value, setValue, multiline = false, autoGrow = false, maxLength = 1000,
+  label, placeholder, value, setValue, multiline = false, autoGrow = false, resize = 'vertical', maxLength = 1000,
   search = false, inputRef, hideLabel = false, enterKeyHint, glass = false, neutralFocus = glass,
 }: {
   label: string
@@ -37,6 +37,7 @@ export function VoiceField({
   setValue: Dispatch<SetStateAction<string>>
   multiline?: boolean
   autoGrow?: boolean
+  resize?: 'none' | 'vertical'
   maxLength?: number
   search?: boolean
   inputRef?: RefObject<HTMLInputElement | null>
@@ -123,7 +124,7 @@ export function VoiceField({
         _focusWithin={neutralFocus
           ? { borderColor: 'blackAlpha.500' }
           : { outline: '2px solid', outlineColor: 'hse.700', outlineOffset: '1px' }}>
-        {multiline ? <Textarea {...attributes} unstyled minH="32" resize="vertical" py="3.5"
+        {multiline ? <Textarea {...attributes} unstyled minH="32" resize={resize} py="3.5"
           fieldSizing={autoGrow ? 'content' : undefined} maxH={autoGrow ? '80' : undefined} />
           : <Input {...attributes} unstyled ref={inputRef} type={search ? 'search' : 'text'} enterKeyHint={enterKeyHint} minH="12" />}
         <Button

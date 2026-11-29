@@ -14,6 +14,7 @@ async function start(page: Page) {
   await page.goto('/')
   await button(page, 'Войти через LMS').click()
   await expect(heading(page, 'Расскажи о себе')).toBeFocused()
+  await expect(page.getByRole('textbox', { name: 'О себе' })).toHaveCSS('resize', 'none')
 }
 
 async function openFeed(page: Page, goals = '') {
@@ -22,6 +23,7 @@ async function openFeed(page: Page, goals = '') {
   await start(page)
   await button(page, 'Пропустить').click()
   await expect(heading(page, 'Какие у тебя карьерные цели?')).toBeFocused()
+  await expect(page.getByRole('textbox', { name: 'Карьерные цели' })).toHaveCSS('resize', 'none')
   if (goals) {
     await page.getByRole('textbox', { name: 'Карьерные цели' }).fill(goals)
     await button(page, 'Продолжить').click()
@@ -143,6 +145,7 @@ test('профиль с планом и отмеченным посещение�
   await link(page, 'Профиль').click()
   await expect(heading(page, 'Твой профиль')).toBeFocused()
   await expect(link(page, 'Лента')).toHaveAttribute('href', '#/home')
+  await expect(page.getByRole('textbox', { name: 'О себе' })).toHaveCSS('resize', 'vertical')
   await page.getByRole('textbox', { name: 'О себе' }).fill('Готовлю презентации для студенческой команды')
   await button(page, 'Сохранить профиль').click()
   await expect(page.getByText('Профиль сохранён.')).toBeVisible()
