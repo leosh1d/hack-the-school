@@ -124,8 +124,16 @@ export function CourseTile({ course, state, onChoice }: {
       onPointerCancel={() => { start.current = null }}
     >
       <Stack gap="1">
-        <Text color="gsb.fg" fontWeight="semibold" fontSize="sm">{[course.campus, course.term].filter(Boolean).join(' · ')}</Text>
+        <Flex gapX="3" gapY="1" wrap="wrap" fontSize="sm">
+          <Text color="gsb.fg" fontWeight="semibold">{course.kind === 'program' ? 'Курс другой ОП' : 'Факультатив'}</Text>
+          <Text color="catalog.muted">{[course.campus, course.kind === 'program' && course.year, course.term].filter(Boolean).join(' · ')}</Text>
+        </Flex>
         <Heading as="h2" id={headingId} size={{ base: 'lg', md: '2xl' }} fontWeight="semibold" letterSpacing="tight" overflowWrap="anywhere">{course.title}</Heading>
+        {course.kind === 'program' && (
+          <Link href={course.programme.url} target="_blank" rel="noreferrer" color="hse.fg" fontSize="sm" alignSelf="start" textDecoration="underline">
+            ОП «{course.programme.title}»
+          </Link>
+        )}
         {(course.faculty || course.department) && <Text color="catalog.muted" fontSize="sm">{course.faculty ?? course.department}</Text>}
       </Stack>
       <Flex wrap="wrap" gapX="3" gapY="1" fontSize="sm">
@@ -136,6 +144,11 @@ export function CourseTile({ course, state, onChoice }: {
       </Flex>
       {course.summary && <Text>{course.summary}</Text>}
       {reason && <Text color="catalog.muted" fontSize="sm">По твоим интересам · {reason}</Text>}
+      {course.kind === 'program' && (
+        <Text color="hse.fg" fontSize="sm" ps="3" borderStartWidth="2px" borderColor="gsb.200">
+          Уточни возможность посещения вольнослушателем или согласуй с руководителем своей ОП
+        </Text>
+      )}
       <Flex gap="2" wrap="wrap">
         <Button type="button" aria-pressed={decision === 'saved'} variant={decision === 'saved' ? 'solid' : 'outline'}
           colorPalette="hse" size="sm" minH="11" borderRadius="full" borderColor="catalog.border" onClick={() => onChoice('saved')}

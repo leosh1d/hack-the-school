@@ -40,7 +40,10 @@ const courseDetails: Record<string, { teacher: string; summary: string }> = {
   },
 }
 
-export type NavigatorCourse = OfficialCourse & { topics: readonly Topic[]; teacher?: string; summary?: string }
+export type NavigatorCourse = OfficialCourse & { topics: readonly Topic[]; teacher?: string; summary?: string } & (
+  | { kind: 'elective' }
+  | { kind: 'program'; programme: { title: string; url: string }; year?: string }
+)
 export type EventProgress = 'planned' | 'visited'
 export type CourseChoice = 'saved' | 'skipped'
 
@@ -87,8 +90,13 @@ export function restoreNavigator(): NavigatorState {
 }
 
 export async function loadNavigatorCourses(): Promise<NavigatorCourse[]> {
-  const [courses, themes] = await Promise.all([loadOfficialCourses(), loadOfficialCourseThemes()])
-  return courses.map(course => ({ ...course, topics: themes[course.id]?.topics ?? [], ...courseDetails[course.id] }))
+  const [courses, themes, { programCourses }] = await Promise.all([
+    loadOfficialCourses(), loadOfficialCourseThemes(), import('./programCourses.ts'),
+  ])
+  const electives: NavigatorCourse[] = courses.map(course => ({
+    ...course, kind: 'elective', topics: themes[course.id]?.topics ?? [], ...courseDetails[course.id],
+  }))
+  return [...electives.slice(0, 2), ...programCourses, ...electives.slice(2)]
 }
 
 function matchingTopics(item: { topics: readonly Topic[] }, context: Pick<NavigatorState, 'about' | 'goals'>) {
@@ -105,6 +113,7 @@ export function orderForContext<Item extends { topics: readonly Topic[] }>(
 
 export function campaignCourses(courses: readonly NavigatorCourse[], context: NavigatorState) {
   const relevant = courses.filter(course => {
+    if (course.kind !== 'elective') return false
     const modules = courseModules(course.term)
     return modules.length > 0 && modules.every(module => module === '3' || module === '4')
   })

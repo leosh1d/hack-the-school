@@ -11,7 +11,39 @@ import { officialCatalogUrl } from './officialCatalog.ts'
 import { eventCalendarUrl, studentEvents, type EventId } from './studentEvents.ts'
 
 type HeadingRef = RefObject<HTMLHeadingElement | null>
-const pages = [['Лента', '#/home'], ['Курсы', '#/courses'], ['Профиль', '#/profile']] as const
+const courseTypes = [['Все', 'all'], ['Факультативы', 'elective'], ['Другие ОП', 'program']] as const
+const navigation = {
+  '#/home': { label: 'Лента', icon: 'M19 12H5m6-6-6 6 6 6' },
+  '#/courses': { label: 'Курсы', icon: 'M12 6v14M12 6C10 4 7 4 3 5v13c4-1 7-1 9 2m0-14c2-2 5-2 9-1v13c-4-1-7-1-9 2' },
+  '#/profile': { label: 'Профиль', icon: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM5 20v-1a7 5 0 0 1 14 0v1' },
+} as const
+
+function NavigatorNavigation({ route }: { route: keyof typeof navigation }) {
+  const left = route === '#/home' ? '#/profile' : '#/home'
+  const right = route === '#/courses' ? '#/profile' : '#/courses'
+
+  return (
+    <Box as="header" position="sticky" top="0" zIndex="sticky">
+      <Box aria-hidden="true" position="absolute" inset="0" pointerEvents="none"
+        layerStyle="navigatorGlass" maskImage="linear-gradient(black 25%, transparent 100%)" />
+      <Container as="nav" aria-label="Разделы" maxW="52rem" px={{ base: '4', md: '6' }}
+        pt="max(0.375rem, env(safe-area-inset-top))" pb="1" position="relative" display="flex" justifyContent="space-between"
+      >
+        {([left, right] as const).map(href => {
+          const { label, icon } = navigation[href]
+          return <Button key={href} asChild variant="ghost" colorPalette="hse" minW="11" minH="11" px="0" borderRadius="full">
+            <a href={href} aria-label={label} title={label}>
+              <chakra.svg aria-hidden="true" viewBox="0 0 24 24" boxSize="5" fill="none" stroke="currentColor"
+                strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d={icon} />
+              </chakra.svg>
+            </a>
+          </Button>
+        })}
+      </Container>
+    </Box>
+  )
+}
 
 function PageHeading({ headingRef, title, description }: { headingRef: HeadingRef; title: string; description?: string }) {
   return (
@@ -46,7 +78,7 @@ function Intro({ stage, headingRef, onComplete }: {
         <Text color="gsb.fg" fontSize="sm" fontWeight="semibold">Шаг {about ? '1' : '2'} из 2 · По желанию</Text>
         <PageHeading headingRef={headingRef} title={about ? 'Расскажи о себе' : 'Какие у тебя карьерные цели?'}
           description={about ? 'Твои интересы помогут подобрать события и факультативы.' : 'Лента учтёт навыки, которые ты хочешь применить или развить.'} />
-        <VoiceField label={about ? 'О себе' : 'Карьерные цели'} value={answer} setValue={setAnswer} multiline
+        <VoiceField label={about ? 'О себе' : 'Карьерные цели'} value={answer} setValue={setAnswer} multiline hideLabel
           placeholder={about ? 'Например, интересуюсь аналитикой и студенческими проектами' : 'Например, хочу научиться проводить интервью с клиентами'} />
         <Flex gap="2" justify={{ base: 'space-between', md: 'start' }} wrap="wrap">
           <Button type="button" variant="ghost" colorPalette="hse" minH="12" onClick={() => onComplete('')}>Пропустить</Button>
@@ -72,7 +104,7 @@ function EventFeed({ state, courses, headingRef, onCourse, onEvent }: {
 
   return (
     <Stack gap={{ base: '5', md: '10' }}>
-      <PageHeading headingRef={headingRef} title="Твоя лента" />
+      <Heading as="h1" ref={headingRef} tabIndex={-1} srOnly>Твоя лента</Heading>
       <Campaign state={state} courses={campaignCourses(courses, state)} onChoice={onCourse} />
       <Stack as="section" aria-labelledby="events-heading" gap={{ base: '3', md: '4' }}>
         <Collapsible.Root lazyMount unmountOnExit>
@@ -94,7 +126,7 @@ function EventFeed({ state, courses, headingRef, onCourse, onEvent }: {
           </Flex>
           <Collapsible.Content>
             <Box maxW="xl" pt="2">
-              <VoiceField label="Поиск событий" placeholder="Название, тема или формат" value={search} setValue={setSearch} maxLength={120} search />
+              <VoiceField label="Поиск событий" placeholder="Название, тема или формат" value={search} setValue={setSearch} maxLength={120} search hideLabel />
             </Box>
           </Collapsible.Content>
         </Collapsible.Root>
@@ -120,20 +152,39 @@ function Courses({ state, headingRef, catalog, onChoice }: {
 }) {
   const [search, setSearch] = useState('')
   const [visible, setVisible] = useState(8)
+  const [type, setType] = useState<(typeof courseTypes)[number][1]>('all')
   const courses = catalog && catalog !== 'unavailable' ? orderForContext(catalog, state).filter(course =>
-    matchesSearch([course.title, course.teacher ?? '', course.faculty ?? '', course.department ?? '', course.summary ?? ''], search),
+    (type === 'all' || course.kind === type) && matchesSearch([
+      course.title, course.teacher ?? '', course.faculty ?? '', course.department ?? '', course.summary ?? '',
+      course.kind === 'program' ? `ОП ${course.programme.title}` : 'Факультатив',
+    ], search),
   ) : []
 
   return (
     <Stack gap="6">
-      <PageHeading headingRef={headingRef} title="Факультативы"
-        description="Общеуниверситетские факультативы московского кампуса ВШЭ на 2026/2027 учебный год." />
+      <PageHeading headingRef={headingRef} title="Курсы ВШЭ"
+        description="Факультативы и курсы образовательных программ на 2026/2027 учебный год." />
       <Link href={officialCatalogUrl} target="_blank" rel="noreferrer" color="hse.fg" fontWeight="semibold" alignSelf="start" textDecoration="underline">
-        Каталог на сайте ВШЭ <Box as="span" aria-hidden="true">↗</Box>
+        Факультативы на сайте ВШЭ <Box as="span" aria-hidden="true">↗</Box>
       </Link>
       <Box maxW="xl">
-        <VoiceField label="Поиск курсов" placeholder="Например, инфографика" value={search} setValue={setSearch} maxLength={120} search />
+        <VoiceField label="Поиск курсов" placeholder="Название курса или ОП" value={search} setValue={setSearch} maxLength={120} search hideLabel />
       </Box>
+      <Flex role="group" aria-label="Тип курса" gap="1" wrap="wrap" alignSelf="start" bg="catalog.surface" p="1" borderRadius="2xl">
+        {courseTypes.map(([label, key]) => (
+          <Button key={key} type="button" colorPalette="hse" variant={key === type ? 'subtle' : 'ghost'}
+            size="sm" minW="11" minH="11" px="3" borderRadius="xl" aria-pressed={key === type} onClick={() => {
+              setType(key)
+              setVisible(8)
+            }}>{label}</Button>
+        ))}
+      </Flex>
+      {type === 'program' && (
+        <Link href="https://electives.hse.ru/sw/" target="_blank" rel="noreferrer"
+          color="hse.fg" textDecoration="underline" alignSelf="start" fontSize="sm" display="inline-flex" alignItems="center" minH="11">
+          Как согласовать курс другой ОП
+        </Link>
+      )}
       {catalog === null && <Text role="status" color="catalog.muted">Загружаем курсы ВШЭ…</Text>}
       {catalog === 'unavailable' && <Text role="alert" color="catalog.muted">Каталог не загрузился. Открой его на сайте ВШЭ.</Text>}
       {Array.isArray(catalog) && !courses.length && <Text color="catalog.muted">Курсы не найдены. Попробуй другое название или тему.</Text>}
@@ -203,7 +254,7 @@ export function StudentNavigator({ hash }: { hash: string }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const [catalog, setCatalog] = useState<readonly NavigatorCourse[] | 'unavailable' | null>(null)
   const ready = state.stage === 'ready'
-  const route = hash === '#/official' ? '#/courses' : pages.some(([, href]) => href === hash) ? hash : '#/home'
+  const route = hash === '#/official' || hash === '#/courses' ? '#/courses' : hash === '#/profile' ? '#/profile' : '#/home'
   const screen = state.stage === 'ready' ? route : state.stage
   const previousScreen = useRef(screen)
 
@@ -256,26 +307,7 @@ export function StudentNavigator({ hash }: { hash: string }) {
       bgImage="radial-gradient(ellipse 44rem 22rem at 53% 0%, {colors.gsb.50} 0%, transparent 100%)"
       bgRepeat="no-repeat"
     >
-      <Box as="header" layerStyle="navigatorGlass" borderBottomWidth="1px" borderColor="catalog.border">
-        <Container maxW="52rem" px={{ base: '3', md: '6' }} py="2">
-          <Flex justify="space-between" align="center" gap="2" wrap="wrap">
-            <Flex align="center" gap="1.5" flexShrink="0">
-              <Text color="gsb.fg" fontWeight="semibold" fontSize="xs">ВШБ</Text>
-              <Text fontWeight="semibold">Навигатор</Text>
-            </Flex>
-            {state.stage === 'ready' && <Flex as="nav" aria-label="Разделы" gap={{ base: '0', md: '1' }}>
-              {pages.map(([label, href]) => {
-                const current = route === href
-                return <Button key={href} asChild variant="ghost" colorPalette="hse" size="sm" minW="11" minH="11"
-                  bg={current ? 'hse.50' : undefined} color={current ? 'catalog.ink' : 'catalog.muted'}
-                  fontWeight={current ? 'semibold' : 'medium'} px={{ base: '1.5', md: '3' }} borderRadius="full">
-                  <a href={href} aria-current={current ? 'page' : undefined}>{label}</a>
-                </Button>
-              })}
-            </Flex>}
-          </Flex>
-        </Container>
-      </Box>
+      {ready && <NavigatorNavigation route={route} />}
 
       <Container as="main" maxW={ready ? '52rem' : '44rem'} px={{ base: '4', md: '6' }}
         pt={{ base: '5', md: '14' }}

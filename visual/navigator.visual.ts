@@ -48,6 +48,20 @@ const chartName = 'Анализ данных и инфографика в кор
 
 test('лента официальных событий и кампания факультативов', async ({ page, isMobile }) => {
   await openFeed(page, 'Хочу разобраться в работе инвестиционного аналитика')
+  const nav = page.getByRole('navigation', { name: 'Разделы' })
+  await expect(nav.getByRole('link')).toHaveCount(2)
+  await expect(page.getByText('Навигатор', { exact: true })).toHaveCount(0)
+  const hiddenTitle = (await heading(page, 'Твоя лента').boundingBox())!
+  expect(hiddenTitle.height).toBeLessThanOrEqual(1)
+  expect(hiddenTitle.width).toBeLessThanOrEqual(1)
+  const profile = nav.getByRole('link', { name: 'Профиль' })
+  const courses = nav.getByRole('link', { name: 'Курсы' })
+  await expect(profile).toHaveText('')
+  await expect(courses).toHaveText('')
+  const leftIcon = (await profile.boundingBox())!
+  const rightIcon = (await courses.boundingBox())!
+  expect(leftIcon.x + leftIcon.width).toBeLessThan(rightIcon.x)
+  expect([leftIcon.width, leftIcon.height, rightIcon.width, rightIcon.height].every(size => size >= 44)).toBe(true)
   await expect(button(page, `Сохранить курс «${chartName}»`)).toBeVisible()
   if (isMobile) {
     const first = page.getByRole('article').first()
@@ -76,7 +90,8 @@ test('факультативы ВШЭ с реальной нагрузкой и 
   await openFeed(page, 'Хочу научиться представлять данные')
   await button(page, `Сохранить курс «${chartName}»`).click()
   await link(page, 'Открыть каталог').click()
-  await expect(heading(page, 'Факультативы')).toBeFocused()
+  await expect(heading(page, 'Курсы ВШЭ')).toBeFocused()
+  await expect(link(page, 'Лента')).toHaveAttribute('href', '#/home')
   await page.getByRole('searchbox', { name: 'Поиск курсов' }).fill('инфографика')
   const course = page.getByRole('article', { name: chartName })
   await expect(course.getByText('Екатерина Николаевна Прокофьева')).toBeVisible()
@@ -96,6 +111,7 @@ test('профиль с планом и отмеченным посещение�
   await page.getByRole('article', { name: festivalName }).getByRole('button', { name: 'Планирую', exact: true }).click()
   await link(page, 'Профиль').click()
   await expect(heading(page, 'Твой профиль')).toBeFocused()
+  await expect(link(page, 'Лента')).toHaveAttribute('href', '#/home')
   await page.getByRole('textbox', { name: 'О себе' }).fill('Готовлю презентации для студенческой команды')
   await button(page, 'Сохранить профиль').click()
   await expect(page.getByText('Профиль сохранён.')).toBeVisible()
@@ -125,9 +141,18 @@ test('нижний поиск на узком экране оставляет п
   await openFeed(page)
   const search = page.getByRole('textbox', { name: 'Спросить об активностях' })
   const composer = page.getByRole('region', { name: 'Поиск по активностям' })
+  const navigation = page.getByRole('navigation', { name: 'Разделы' })
+  const firstPosition = (await navigation.boundingBox())!
   await expect(search).toBeInViewport({ ratio: 1 })
   await page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
+  expect(await page.evaluate<number>('window.scrollY')).toBeGreaterThan(0)
   await expect(search).toBeInViewport({ ratio: 1 })
+  expect((await navigation.boundingBox())!.y).toBe(firstPosition.y)
+  for (const name of ['Профиль', 'Курсы']) {
+    const icon = navigation.getByRole('link', { name })
+    await expect(icon).toBeInViewport({ ratio: 1 })
+    await icon.click({ trial: true })
+  }
   const lastAction = page.getByRole('article').last().getByRole('button', { name: 'Планирую', exact: true })
   const area = (await composer.boundingBox())!
   const action = (await lastAction.boundingBox())!
@@ -138,4 +163,21 @@ test('нижний поиск на узком экране оставляет п
   await expect(page.getByText('В анонсах нет совпадений по этому запросу.')).toBeVisible()
   await button(page, 'Свернуть ответ').click()
   await expect(search).toBeFocused()
+})
+
+test('каталог курсов других ОП показывает программу и условие посещения', async ({ page }) => {
+  await openFeed(page, 'Хочу разбираться в продуктовой аналитике')
+  await link(page, 'Открыть каталог').click()
+  await expect(heading(page, 'Курсы ВШЭ')).toBeFocused()
+  const types = page.getByRole('group', { name: 'Тип курса' })
+  const filter = types.getByRole('button', { name: 'Другие ОП' })
+  await filter.click()
+  await expect(filter).toHaveAttribute('aria-pressed', 'true')
+  const search = page.getByRole('searchbox', { name: 'Поиск курсов' })
+  await search.fill('Управление бизнесом')
+  const course = page.getByRole('article', { name: 'Управление продуктом и продуктовая аналитика' })
+  await expect(course).toBeVisible()
+  await expect(course.getByText('Уточни возможность посещения вольнослушателем или согласуй с руководителем своей ОП')).toBeVisible()
+  await expect(course.getByRole('link', { name: 'ОП «Управление бизнесом»' })).toHaveAttribute('href', 'https://www.hse.ru/ba/bba/')
+  await capture(page, '20-program-courses.png')
 })

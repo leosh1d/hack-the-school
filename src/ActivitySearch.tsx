@@ -114,9 +114,9 @@ export function ActivitySearch() {
       <chakra.form onSubmit={submit} px={{ base: '3', md: '5' }} pt="2" pb="2"
         borderTopWidth={loading || answer ? '1px' : '0'} borderColor="catalog.border">
         <Grid templateColumns="minmax(0, 1fr) auto" gap="2">
-          <VoiceField label="Спросить об активностях" placeholder="Например, где узнать о консалтинге?"
+          <VoiceField label="Спросить об активностях" placeholder="Спроси о событии" hideLabel
             value={input} setValue={setInput} maxLength={maxActivityQuestionLength} inputRef={inputRef} />
-          <Button type="submit" aria-label="Найти активности" colorPalette="hse" minW="12" minH="12" mt="6"
+          <Button type="submit" aria-label="Найти активности" colorPalette="hse" minW="12" minH="12" px="0"
             borderRadius="full" disabled={!input.trim() || loading}
           >
             <chakra.svg aria-hidden="true" viewBox="0 0 24 24" boxSize="5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">

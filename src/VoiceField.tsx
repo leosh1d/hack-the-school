@@ -16,7 +16,7 @@ type SpeechPlatform = {
   webkitSpeechRecognition?: new () => Recognition
 }
 
-export function VoiceField({ label, placeholder, value, setValue, multiline = false, maxLength = 1000, search = false, inputRef }: {
+export function VoiceField({ label, placeholder, value, setValue, multiline = false, maxLength = 1000, search = false, inputRef, hideLabel = false }: {
   label: string
   placeholder: string
   value: string
@@ -25,6 +25,7 @@ export function VoiceField({ label, placeholder, value, setValue, multiline = fa
   maxLength?: number
   search?: boolean
   inputRef?: RefObject<HTMLInputElement | null>
+  hideLabel?: boolean
 }) {
   const active = useRef<Recognition | null>(null)
   const [listening, setListening] = useState(false)
@@ -88,24 +89,29 @@ export function VoiceField({ label, placeholder, value, setValue, multiline = fa
   }
 
   const attributes = {
-    value, placeholder, maxLength, minW: 0, bg: 'catalog.surface', borderColor: 'catalog.border', borderRadius: 'xl',
+    value, placeholder, maxLength, minW: 0, width: 'full', flex: '1', fontSize: 'md', outline: 'none',
+    bg: 'transparent', ps: '4', pe: '1',
+    _placeholder: { color: 'catalog.muted' },
     onChange: (event: { target: { value: string } }) => setValue(event.target.value),
   }
 
   return (
     <Field.Root gap="1.5">
-      <Field.Label fontWeight="semibold">{label}</Field.Label>
-      <Flex align="start" gap="2" w="full">
-        {multiline ? <Textarea {...attributes} minH="28" resize="vertical" py="3" />
-          : <Input {...attributes} ref={inputRef} type={search ? 'search' : 'text'} minH="12" />}
+      <Field.Label fontWeight="semibold" srOnly={hideLabel}>{label}</Field.Label>
+      <Flex align={multiline ? 'start' : 'center'} width="full" bg="catalog.surface" pe="1"
+        borderWidth="1px" borderColor="catalog.border" borderRadius={multiline ? '2xl' : 'full'}
+        _focusWithin={{ outline: '2px solid', outlineColor: 'hse.700', outlineOffset: '1px' }}>
+        {multiline ? <Textarea {...attributes} unstyled minH="32" resize="vertical" py="3.5" />
+          : <Input {...attributes} unstyled ref={inputRef} type={search ? 'search' : 'text'} minH="12" />}
         <Button
-          type="button" variant={listening ? 'solid' : 'ghost'} colorPalette={listening ? 'gsb' : 'hse'}
-          minW="12" minH="12" flexShrink="0" borderRadius="full" bg={listening ? undefined : 'hse.50'}
+          type="button" variant="ghost" colorPalette={listening ? 'gsb' : 'hse'}
+          size="sm" minW="11" minH="11" px="0" flexShrink="0" borderRadius="full" mt={multiline ? '1' : undefined}
+          bg={listening ? 'gsb.50' : undefined}
           aria-label={listening ? `Остановить диктовку «${label}»` : `Продиктовать «${label}»`}
           aria-pressed={listening} onClick={toggleDictation}
         >
           <chakra.svg aria-hidden="true" viewBox="0 0 24 24" boxSize="5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-            {listening ? <rect x="7" y="7" width="10" height="10" rx="1" />
+            {listening ? <path d="M5 10v4m3.5-7v10m3.5-13v16m3.5-13v10m3.5-7v4" />
               : <path d="M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6" />}
           </chakra.svg>
         </Button>

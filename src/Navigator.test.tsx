@@ -2,6 +2,7 @@ import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
+import { campaignCourses, loadNavigatorCourses } from './studentNavigator.ts'
 import { renderWithChakra } from './test/render.tsx'
 
 const button = (name: string) => screen.getByRole('button', { name })
@@ -171,4 +172,61 @@ test('отвечает по анонсам со ссылками в нижнем
   expect(request).toHaveBeenCalledExactlyOnceWith('/api/activity-search', expect.objectContaining({
     body: JSON.stringify({ question: 'Куда сходить про консалтинг?' }),
   }))
+})
+
+
+test('отделяет курсы других ОП от факультативов в каталоге и в кампании', async () => {
+  const user = userEvent.setup()
+  renderWithChakra(<App />)
+  await skipIntro(user)
+  await user.click(link('Открыть каталог'))
+  expect(await screen.findByRole('heading', { name: 'Курсы ВШЭ' })).toBeVisible()
+  const types = within(screen.getByRole('group', { name: 'Тип курса' }))
+  const electives = types.getByRole('button', { name: 'Факультативы' })
+  const programs = types.getByRole('button', { name: 'Другие ОП' })
+  const condition = 'Уточни возможность посещения вольнослушателем или согласуй с руководителем своей ОП'
+  expect(types.getByRole('button', { name: 'Все' })).toHaveAttribute('aria-pressed', 'true')
+  expect(await screen.findAllByText(condition)).not.toHaveLength(0)
+  const elective = await screen.findByRole('article', { name: /Анализ данных и инфографика в корпоративных системах управления/ })
+  expect(elective).toBeVisible()
+  await user.click(programs)
+  expect(elective).not.toBeInTheDocument()
+  const program = within(screen.getByRole('article', { name: 'Управление продуктом и продуктовая аналитика' }))
+  expect(program.getByText(condition)).toBeVisible()
+  expect(program.getByRole('link', { name: 'ОП «Управление бизнесом»' })).toHaveAttribute('href', 'https://www.hse.ru/ba/bba/')
+  expect(program.getByRole('link', { name: 'На сайте ВШЭ' })).toHaveAttribute('href', 'https://www.hse.ru/edu/courses/1189260444')
+  await user.click(program.getByRole('button', { name: 'Сохранить курс' }))
+  expect(program.getByRole('button', { name: 'Сохранён' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(electives)
+  expect(screen.queryByText(condition)).not.toBeInTheDocument()
+  await user.click(programs)
+  await user.type(screen.getByRole('searchbox', { name: 'Поиск курсов' }), 'управление бизнесом')
+  const savedProgram = within(screen.getByRole('article', { name: 'Управление продуктом и продуктовая аналитика' }))
+  expect(savedProgram.getByRole('button', { name: 'Сохранён' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.queryByRole('article', { name: 'Переговорный процесс и коммуникативные технологии' })).not.toBeInTheDocument()
+})
+
+test('кампания не предлагает курс другой ОП даже из третьего модуля', async () => {
+  const choice = (await loadNavigatorCourses()).filter(course => ['1189260444', '1189299392'].includes(course.id))
+  expect(choice).toHaveLength(2)
+  expect(campaignCourses(choice, { stage: 'ready', about: 'Продуктовая аналитика', goals: '', events: {}, courses: {} })
+    .map(course => course.id)).toEqual(['1189299392'])
+})
+
+
+test('переключает экраны через подписанные иконки и возвращает фокус в ленту', async () => {
+  const user = userEvent.setup()
+  renderWithChakra(<App />)
+  await skipIntro(user)
+  const nav = () => within(screen.getByRole('navigation', { name: 'Разделы' }))
+  const profile = nav().getByRole('link', { name: 'Профиль' })
+  expect(nav().getAllByRole('link')).toHaveLength(2)
+  expect(profile).not.toHaveTextContent('Профиль')
+  expect(nav().getByRole('link', { name: 'Курсы' })).not.toHaveTextContent('Курсы')
+  await user.click(profile)
+  expect(await screen.findByRole('heading', { name: 'Твой профиль' })).toHaveFocus()
+  await user.click(nav().getByRole('link', { name: 'Курсы' }))
+  expect(await screen.findByRole('heading', { name: 'Курсы ВШЭ' })).toHaveFocus()
+  await user.click(nav().getByRole('link', { name: 'Лента' }))
+  expect(await screen.findByRole('heading', { name: 'Твоя лента' })).toHaveFocus()
 })
