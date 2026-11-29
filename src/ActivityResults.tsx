@@ -96,7 +96,7 @@ export function ActivityResults({ turns, open, onClose, onFollowUp, onRetry, fin
                     ИИ готовит ответ…
                   </Text> : (
                     <VoiceField label="Уточнить поиск" placeholder="Спроси ещё" value={input} setValue={setInput}
-                      hideLabel enterKeyHint="send" inputRef={followUpRef} maxLength={maxActivityQuestionLength} />
+                      hideLabel neutralFocus enterKeyHint="send" inputRef={followUpRef} maxLength={maxActivityQuestionLength} />
                   )}
                 </chakra.form>
               </Container>

@@ -1,13 +1,17 @@
 import { Box, Button, Flex, Heading, Link, Stack, Text, chakra } from '@chakra-ui/react'
 import type { RefObject } from 'react'
+import { ActivitySearchDots } from './ActivitySearchDots.tsx'
 import type { ActivityCandidate } from './activitySearch.ts'
 import { ProgramCourseNotice } from './ProgramCourseNotice.tsx'
 import type { ActivityTurn } from './useActivityConversation.ts'
 
-function ResultCard({ source, rationale }: { source: ActivityCandidate; rationale: string }) {
+const replyEntrance = 'navigator-reply-enter 220ms ease-out backwards'
+
+function ResultCard({ source, rationale, index }: { source: ActivityCandidate; rationale: string; index: number }) {
   const otherProgram = source.kind === 'course' && source.otherProgram
   return (
-    <Stack as="article" layerStyle="navigatorSurface" position="relative" gap="2" p={{ base: '4', md: '6' }}>
+    <Stack as="article" layerStyle="navigatorSurface" position="relative" gap="2" p={{ base: '4', md: '6' }}
+      _motionSafe={{ animation: replyEntrance, animationDelay: `${(index + 1) * 52}ms` }}>
       {otherProgram && <ProgramCourseNotice />}
       <Stack gap="1" pe={otherProgram ? '10' : undefined}>
         <Text fontSize="xs" fontWeight="semibold" color="gsb.fg">
@@ -49,7 +53,12 @@ export function ActivityDiscussion({ turns, latestRef, onRetry }: {
             <Box alignSelf="end" maxW="95%" bg="hse.100" color="hse.fg" borderRadius="2xl" px="4" py="2">
               <Text overflowWrap="anywhere">{turn.question}</Text>
             </Box>
-            {turn.status === 'waiting' && <Text role="status" color="catalog.muted">ИИ ищет подходящие варианты…</Text>}
+            {turn.status === 'waiting' && (
+              <Flex role="status" gap="3" align="center" color="catalog.muted">
+                <ActivitySearchDots />
+                <Text>ИИ ищет подходящие варианты…</Text>
+              </Flex>
+            )}
             {turn.status === 'unavailable' && (
               <Stack align="start" gap="2">
                 <Text role="alert">ИИ сейчас не отвечает. Попробуй ещё раз.</Text>
@@ -64,11 +73,13 @@ export function ActivityDiscussion({ turns, latestRef, onRetry }: {
               <>
                 <Stack gap="1" aria-live={latest ? 'polite' : undefined}>
                   <Text color="gsb.fg" fontSize="sm" fontWeight="semibold">Ответ ИИ</Text>
-                  <Text overflowWrap="anywhere" whiteSpace="pre-line">{turn.reply.answer}</Text>
+                  <Text overflowWrap="anywhere" whiteSpace="pre-line" _motionSafe={{ animation: replyEntrance }}>
+                    {turn.reply.answer}
+                  </Text>
                 </Stack>
-                {turn.reply.results.map(({ id, rationale }) => {
+                {turn.reply.results.map(({ id, rationale }, index) => {
                   const source = turn.reply.sources.find(item => item.id === id)
-                  return source ? <ResultCard key={id} source={source} rationale={rationale} /> : null
+                  return source ? <ResultCard key={id} source={source} rationale={rationale} index={index} /> : null
                 })}
               </>
             )}

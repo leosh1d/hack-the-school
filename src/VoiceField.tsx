@@ -27,7 +27,10 @@ type SpeechPlatform = {
   webkitSpeechRecognition?: new () => Recognition
 }
 
-export function VoiceField({ label, placeholder, value, setValue, multiline = false, autoGrow = false, maxLength = 1000, search = false, inputRef, hideLabel = false, enterKeyHint, glass = false }: {
+export function VoiceField({
+  label, placeholder, value, setValue, multiline = false, autoGrow = false, maxLength = 1000,
+  search = false, inputRef, hideLabel = false, enterKeyHint, glass = false, neutralFocus = glass,
+}: {
   label: string
   placeholder: string
   value: string
@@ -40,6 +43,7 @@ export function VoiceField({ label, placeholder, value, setValue, multiline = fa
   hideLabel?: boolean
   enterKeyHint?: HTMLAttributes<HTMLInputElement>['enterKeyHint']
   glass?: boolean
+  neutralFocus?: boolean
 }) {
   const active = useRef<Recognition | null>(null)
   const [listening, setListening] = useState(false)
@@ -116,7 +120,7 @@ export function VoiceField({ label, placeholder, value, setValue, multiline = fa
         align={multiline ? 'start' : 'center'} width="full" bg={glass ? undefined : 'catalog.surface'} pe="1"
         borderWidth="1px" borderColor={glass ? 'transparent' : 'catalog.border'} borderRadius={multiline ? '2xl' : 'full'}
         css={glass ? voiceGlassStyle : undefined}
-        _focusWithin={glass
+        _focusWithin={neutralFocus
           ? { borderColor: 'blackAlpha.500' }
           : { outline: '2px solid', outlineColor: 'hse.700', outlineOffset: '1px' }}>
         {multiline ? <Textarea {...attributes} unstyled minH="32" resize="vertical" py="3.5"
@@ -126,7 +130,7 @@ export function VoiceField({ label, placeholder, value, setValue, multiline = fa
           type="button" variant="ghost" colorPalette={listening ? 'gsb' : 'hse'}
           size="sm" minW="11" minH="11" px="0" flexShrink="0" borderRadius="full" mt={multiline ? '1' : undefined}
           bg={listening ? 'gsb.50' : undefined}
-          _focusVisible={glass ? { outline: '2px solid', outlineColor: 'blackAlpha.700', outlineOffset: '-2px' } : undefined}
+          _focusVisible={neutralFocus ? { outline: '2px solid', outlineColor: 'blackAlpha.700', outlineOffset: '-2px' } : undefined}
           aria-label={listening ? `Остановить диктовку «${label}»` : `Продиктовать «${label}»`}
           aria-pressed={listening} onClick={toggleDictation}
         >

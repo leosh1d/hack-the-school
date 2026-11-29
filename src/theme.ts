@@ -15,6 +15,10 @@ const config = defineConfig({
         '0%, 65%, 100%': { translate: '0 0', opacity: 0.6 },
         '32%': { translate: '0 -4px', opacity: 1 },
       },
+      'navigator-reply-enter': {
+        '0%': { translate: '0 6px', opacity: 0 },
+        '100%': { translate: '0 0', opacity: 1 },
+      },
       'navigator-plan-pop': {
         '0%, 100%': { scale: '1' },
         '40%': { scale: '1.05' },

@@ -1,7 +1,8 @@
-import { Box, Flex, Text, chakra } from '@chakra-ui/react'
+import { Flex, Text, chakra } from '@chakra-ui/react'
 import { Glass } from 'glisse'
 import { useRef, useState, type FormEvent } from 'react'
 import { ActivityResults } from './ActivityResults.tsx'
+import { ActivitySearchDots } from './ActivitySearchDots.tsx'
 import { maxActivityQuestionLength } from './activitySearch.ts'
 import { useActivityConversation } from './useActivityConversation.ts'
 import { VoiceField, voiceGlassStyle } from './VoiceField.tsx'
@@ -13,12 +14,7 @@ function SearchLoading() {
       css={voiceGlassStyle}
     >
       <Text srOnly>Ищем события и курсы</Text>
-      <Flex gap="2" _motionSafe={{ animation: 'fade-in 100ms ease-out 65ms both' }}>
-        {[0, 90, 180].map(delay =>
-          <Box as="span" aria-hidden="true" key={delay} boxSize="1.5" bg="hse.600" borderRadius="full"
-            _motionSafe={{ animation: 'navigator-search-dot 650ms ease-in-out infinite', animationDelay: `${delay + 65}ms` }} />
-        )}
-      </Flex>
+      <ActivitySearchDots initialDelay={65} />
     </Flex>
   )
 }

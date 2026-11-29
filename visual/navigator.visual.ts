@@ -152,31 +152,33 @@ test('профиль с планом и отмеченным посещение�
   await capture(page, '18-navigator-profile.png')
 })
 
+const mixedSearchReply = {
+  answer: 'Для первого знакомства с консалтингом подойдёт встреча. Для практики с данными начни с курса.',
+  results: [
+    { id: '1221086143', rationale: 'Познакомишься с первыми задачами консультанта.' },
+    { id: '1189299392', rationale: 'Потренируешься объяснять выводы по данным.' },
+  ],
+  sources: [
+    {
+      kind: 'event', id: '1221086143', title: 'YnP Talks: как начать карьеру в консалтинге',
+      url: 'https://extra.hse.ru/announcements/1221086143.html', date: '2 декабря · 18:30',
+      dateTime: '2026-12-02T18:30:00+03:00', location: 'Покровский бульвар, 11 · аудитория уточняется',
+      description: 'Кейс Клуб ВШЭ и «Яков и Партнеры» обсудят первые проекты.',
+    },
+    {
+      kind: 'course', id: '1189299392', title: chartName, url: 'https://www.hse.ru/edu/courses/1189299392',
+      courseType: 'elective', typeLabel: 'Факультатив', otherProgram: false,
+      campus: 'Москва', term: '3, 4 модуль', contactHours: 100, description: 'Работа с данными из CRM и ERP.',
+    },
+  ],
+}
+
 test('поиск заменяет ввод точками и открывает экран со ссылками на событие и курс', async ({ page }) => {
   let finish: () => void = () => {}
   const waiting = new Promise<void>(resolve => { finish = resolve })
   await page.route('**/api/activity-search', async route => {
     await waiting
-    await route.fulfill({ json: {
-      answer: 'Для первого знакомства с консалтингом подойдёт встреча. Для практики с данными начни с курса.',
-      results: [
-        { id: '1221086143', rationale: 'Познакомишься с первыми задачами консультанта.' },
-        { id: '1189299392', rationale: 'Потренируешься объяснять выводы по данным.' },
-      ],
-      sources: [
-        {
-          kind: 'event', id: '1221086143', title: 'YnP Talks: как начать карьеру в консалтинге',
-          url: 'https://extra.hse.ru/announcements/1221086143.html', date: '2 декабря · 18:30',
-          dateTime: '2026-12-02T18:30:00+03:00', location: 'Покровский бульвар, 11 · аудитория уточняется',
-          description: 'Кейс Клуб ВШЭ и «Яков и Партнеры» обсудят первые проекты.',
-        },
-        {
-          kind: 'course', id: '1189299392', title: chartName, url: 'https://www.hse.ru/edu/courses/1189299392',
-          courseType: 'elective', typeLabel: 'Факультатив', otherProgram: false,
-          campus: 'Москва', term: '3, 4 модуль', contactHours: 100, description: 'Работа с данными из CRM и ERP.',
-        },
-      ],
-    } })
+    await route.fulfill({ json: mixedSearchReply })
   })
   await openFeed(page)
   const composer = page.getByRole('region', { name: 'Поиск по активностям' })
@@ -203,8 +205,62 @@ test('поиск заменяет ввод точками и открывает 
     .toHaveAttribute('href', 'https://extra.hse.ru/announcements/1221086143.html')
   await expect(dialog.getByRole('link', { name: 'Курс на сайте ВШЭ' }))
     .toHaveAttribute('href', 'https://www.hse.ru/edu/courses/1189299392')
+  const cards = dialog.getByRole('article')
+  await expect(cards).toHaveCount(2)
+  for (const card of await cards.all()) await expect(card).toHaveCSS('animation-name', 'none')
   await expect(dialog.getByRole('button', { name: 'Закрыть результаты' })).toBeFocused()
   await capture(page, '19-activity-answer.png', false)
+})
+
+test('уточнение анимирует ожидание и только новые части ответа', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Проверка анимаций с обычной настройкой движения')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  let finish: () => void = () => {}
+  const waiting = new Promise<void>(resolve => { finish = resolve })
+  const firstAnswer = 'Начни со встречи по консалтингу.'
+  await page.route('**/api/activity-search', async route => {
+    if (!route.request().postDataJSON().previousQuestions) {
+      await route.fulfill({ json: { ...mixedSearchReply, answer: firstAnswer } })
+      return
+    }
+    await waiting
+    await route.fulfill({ json: mixedSearchReply })
+  })
+  await openFeed(page)
+  const search = page.getByRole('textbox', { name: 'Спросить об активностях' })
+  await search.fill('Где узнать о консалтинге?')
+  await search.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Результаты поиска' })
+  const firstReply = dialog.getByText(firstAnswer, { exact: true })
+  const cards = dialog.getByRole('article')
+  await expect(firstReply).toHaveCSS('animation-name', 'navigator-reply-enter')
+  await expect(cards).toHaveCount(2)
+  const originalElements = [firstReply, ...await cards.all()]
+  await expect.poll(() => Promise.all(originalElements.map(locator =>
+    locator.evaluate(element => element.getAnimations().length)
+  ))).toEqual([0, 0, 0])
+  const originalHandles = await Promise.all(originalElements.map(locator => locator.elementHandle()))
+  const followUp = dialog.getByRole('textbox', { name: 'Уточнить поиск' })
+  await followUp.fill('А где потренироваться на данных?')
+  await followUp.press('Enter')
+  try {
+    const thinking = dialog.getByRole('status').filter({ hasText: 'ИИ ищет подходящие варианты…' })
+    await expect(thinking).toBeVisible()
+    const dots = thinking.locator('span[aria-hidden="true"]')
+    await expect(dots).toHaveCount(3)
+    await expect(dots.first()).toHaveCSS('animation-name', 'navigator-search-dot')
+  } finally {
+    finish()
+  }
+  await expect(dialog.getByText(mixedSearchReply.answer, { exact: true })).toHaveCSS('animation-name', 'navigator-reply-enter')
+  await expect(cards).toHaveCount(4)
+  await expect(cards.nth(2)).toHaveCSS('animation-name', 'navigator-reply-enter')
+  await expect(cards.nth(3)).toHaveCSS('animation-name', 'navigator-reply-enter')
+  await expect(cards.nth(2)).toHaveCSS('animation-delay', '0.052s')
+  await expect(cards.nth(3)).toHaveCSS('animation-delay', '0.104s')
+  for (const [index, locator] of originalElements.entries()) {
+    expect(await locator.evaluate((element, original) => element === original && !element.getAnimations().length, originalHandles[index])).toBe(true)
+  }
 })
 
 test('нижний поиск на узком экране оставляет последнее событие доступным', async ({ page, isMobile }) => {
@@ -284,7 +340,21 @@ test('нижний поиск на узком экране оставляет п
   const scroll = await page.evaluate<number>('window.scrollY')
   await search.press('Enter')
   const dialog = page.getByRole('dialog', { name: 'Результаты поиска' })
-  await expect(dialog.getByText('Что интереснее в каллиграфии — практика письма или история?')).toBeVisible()
+  const answer = dialog.getByText('Что интереснее в каллиграфии — практика письма или история?')
+  await expect(answer).toBeVisible()
+  await expect(answer).toHaveCSS('animation-name', 'none')
+  const followUp = dialog.getByRole('textbox', { name: 'Уточнить поиск' })
+  const followUpField = followUp.locator('..')
+  await followUp.click()
+  await expect(followUp).toBeFocused()
+  await expect(followUpField).toHaveCSS('outline-style', 'none')
+  await expect(followUp).toHaveCSS('outline-style', 'none')
+  await expect(followUpField).toHaveCSS('border-color', 'rgba(0, 0, 0, 0.36)')
+  await followUp.press('Tab')
+  const followUpMic = dialog.getByRole('button', { name: 'Продиктовать «Уточнить поиск»' })
+  await expect(followUpMic).toBeFocused()
+  await expect(followUpMic).toHaveCSS('outline-color', 'rgba(0, 0, 0, 0.64)')
+  await expect(followUpMic).toHaveCSS('outline-width', '2px')
   const grip = (await dialog.locator('[data-result-swipe]').boundingBox())!
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
   await page.mouse.down()
