@@ -4,9 +4,9 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true })
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, level: 1 })
 
-async function capture(page: Page, name: string) {
+async function capture(page: Page, name: string, fullPage = true) {
   await page.mouse.move(0, 0)
-  const screenshot = await page.screenshot({ animations: 'disabled', caret: 'hide', fullPage: true, scale: 'css' })
+  const screenshot = await page.screenshot({ animations: 'disabled', caret: 'hide', fullPage, scale: 'css' })
   expect(screenshot).toMatchSnapshot(name)
 }
 
@@ -130,20 +130,33 @@ test('профиль с планом и отмеченным посещение�
   await capture(page, '18-navigator-profile.png')
 })
 
-test('нижний поиск даёт локальный ответ и кликабельную ссылку на анонс', async ({ page }) => {
-  await page.route('**/api/activity-search', route => route.abort())
+test('поиск заменяет ввод точками и открывает экран со ссылками на событие и курс', async ({ page }) => {
+  let finish: () => void = () => {}
+  const waiting = new Promise<void>(resolve => { finish = resolve })
+  await page.route('**/api/activity-search', async route => { await waiting; await route.abort() })
   await openFeed(page)
   const search = page.getByRole('textbox', { name: 'Спросить об активностях' })
-  await search.fill('Куда сходить про консалтинг?')
+  await search.fill('События и курсы про консалтинг и инфографику')
   await expect(button(page, 'Найти активности')).toHaveCount(0)
   await expect(search).toHaveAttribute('enterkeyhint', 'search')
   await search.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Локальный ответ по анонсам' })).toBeVisible()
-  await expect(page.getByRole('link', { name: /Источник 1.*YnP Talks/ }))
+  try {
+    const loading = page.getByRole('status', { name: 'Ищем события и курсы' })
+    await expect(loading).toHaveClass(/(?:^|\s)lg-glass(?:\s|$)/)
+    await expect(loading.locator('span[aria-hidden="true"]')).toHaveCount(3)
+    await expect(search).toHaveCount(0)
+    await expect(button(page, 'Продиктовать «Спросить об активностях»')).toHaveCount(0)
+  } finally {
+    finish()
+  }
+  const dialog = page.getByRole('dialog', { name: 'Результаты поиска' })
+  await expect(dialog.getByText('Подборка по каталогу')).toBeVisible()
+  await expect(dialog.getByRole('link', { name: 'Анонс ВШЭ' }))
     .toHaveAttribute('href', 'https://extra.hse.ru/announcements/1221086143.html')
-  await expect(search).toBeInViewport({ ratio: 1 })
-  await page.evaluate('window.scrollTo(0, 0)')
-  await capture(page, '19-activity-answer.png')
+  await expect(dialog.getByRole('link', { name: 'Курс на сайте ВШЭ' }))
+    .toHaveAttribute('href', 'https://www.hse.ru/edu/courses/1189299392')
+  await expect(dialog.getByRole('button', { name: 'Закрыть результаты' })).toBeFocused()
+  await capture(page, '19-activity-answer.png', false)
 })
 
 test('нижний поиск на узком экране оставляет последнее событие доступным', async ({ page, isMobile }) => {
@@ -159,7 +172,7 @@ test('нижний поиск на узком экране оставляет п
   const idle = (await lens.boundingBox())!
   expect(idle.width).toBeLessThan(composerBounds.width)
   expect(idle.x + idle.width / 2).toBeCloseTo(composerBounds.x + composerBounds.width / 2, 0)
-  await expect(search).toHaveAttribute('placeholder', 'Спроси о событиях')
+  await expect(search).toHaveAttribute('placeholder', 'События и курсы')
   await expect(composer.locator('form')).toHaveCSS('transition-duration', '0s')
   const navigation = page.getByRole('navigation', { name: 'Разделы' })
   const topFade = page.locator('[data-edge-blur="top"]')
@@ -217,11 +230,19 @@ test('нижний поиск на узком экране оставляет п
   expect((await lens.boundingBox())!.width).toBe(idle.width)
   await expect(search).toHaveValue('Китайская каллиграфия')
   await search.focus()
+  const scroll = await page.evaluate<number>('window.scrollY')
   await search.press('Enter')
-  await expect(page.getByText('В анонсах нет совпадений по этому запросу.')).toBeVisible()
-  await button(page, 'Свернуть ответ').click()
-  await expect(search).toBeFocused()
-  expect((await lens.boundingBox())!.width).toBe(composerBounds.width)
+  const dialog = page.getByRole('dialog', { name: 'Результаты поиска' })
+  await expect(dialog.getByText('По этому запросу нет совпадений в событиях и курсах ВШЭ.')).toBeVisible()
+  const grip = (await dialog.locator('[data-result-swipe]').boundingBox())!
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 96, { steps: 6 })
+  await page.mouse.up()
+  await expect(dialog).toBeHidden()
+  await expect(composer).toBeFocused()
+  expect(await page.evaluate<number>('window.scrollY')).toBe(scroll)
+  expect((await lens.boundingBox())!.width).toBe(idle.width)
   await lastAction.click()
   await page.evaluate(() => {
     Object.defineProperty(globalThis, 'SpeechRecognition', {

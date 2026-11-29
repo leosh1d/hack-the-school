@@ -1,12 +1,18 @@
 import { catalogSearchWords } from './discovery.ts'
-import { studentEvents, type EventId, type StudentEvent } from './studentEvents.ts'
+import { announcementUrl, studentEvents, type StudentEvent } from './studentEvents.ts'
+import type { NavigatorCourse } from './studentNavigator.ts'
 
 export const activitySearchPath = '/api/activity-search'
 export const maxActivityQuestionLength = 400
 const resultLimit = 4
 
-export type ActivityParagraph = { text: string; sourceIds: EventId[] }
-export type ActivityAnswer = { mode: 'local' | 'model'; paragraphs: ActivityParagraph[] }
+type ActivitySource = { id: string; title: string; url: string; description: string; rationale: string }
+export type ActivityCandidate = ActivitySource & (
+  | { kind: 'event'; date: string; dateTime: string; location: string }
+  | { kind: 'course'; courseType: NavigatorCourse['kind']; campus: string; term?: string; programme?: string; contactHours?: number }
+)
+type ActivityMatch = { id: string; rationale: string }
+export type ActivityAnswer = { mode: 'local' | 'model'; results: ActivityMatch[] }
 
 const searchNoise = /^(мероприят|активност|событ|какие|покаж|посовет|куда|пойти|сходи|студент|вшэ|вышк|этой|следующ|недел|ноябр|декабр|сегодня|завтра|будет|намеча)/u
 const moscowDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' })
@@ -61,28 +67,85 @@ export function retrieveActivities(question: string, now = new Date()): StudentE
     .map(({ event }) => event)
 }
 
-export function localActivityAnswer(events: readonly StudentEvent[]): ActivityAnswer {
+const courseMention = /(?:^|[^\p{L}])(?:курс|факультатив|дисциплин)\p{L}*/u
+const electiveMention = /(?:^|[^\p{L}])факультатив\p{L}*/u
+const otherProgramMention = /(?:^|[^\p{L}])(?:друг|чуж)\p{L}*\s+(?:оп(?!\p{L})|(?:образовательн\p{L}*\s+)?программ\p{L}*)/u
+const eventMention = /мероприят|активност|событи|куда сходить|афиш/u
+const courseNoise = /^(курс|факультатив|дисциплин|како|выбра|изуч|ищу|подбер|науч|подойд|модул|порекоменд|подскаж|разобра|разбира|освои)/u
+
+function rankCourses(question: string, courses: readonly NavigatorCourse[], requested: boolean, mixed: boolean) {
+  const normalized = question.replace(explicitDate, ' ').replace(otherProgramMention, ' ').replace(/\bml\b/gu, 'машинное обучение')
+  const groups = normalized.split(mixed ? /\s+(?:и|или)\s+|,/u : /\s+или\s+|,/u)
+    .map(part => catalogSearchWords(part).filter(word => !searchNoise.test(word) && !courseNoise.test(word)))
+    .filter(terms => terms.length)
+  const kind = otherProgramMention.test(question) ? 'program' : electiveMention.test(question) ? 'elective' : undefined
+  const available = kind ? courses.filter(course => course.kind === kind) : courses
+  if (!groups.length) return requested ? available.slice(0, resultLimit) : []
+
+  return available.map(course => {
+    const title = catalogSearchWords(course.title)
+    const details = catalogSearchWords([course.summary, course.starterReason, course.faculty,
+      course.kind === 'program' ? course.programme.title : undefined].filter(Boolean).join(' '))
+    const scoreTerm = (term: string) => {
+      const prefix = term.length > 5 ? term.slice(0, Math.max(5, term.length - 3)) : term
+      if (title.includes(term)) return 4
+      if (title.some(word => word.startsWith(prefix))) return 3
+      return Number(details.some(word => word.startsWith(prefix)))
+    }
+    const score = Math.max(...groups.map(terms => {
+      const matches = terms.map(scoreTerm)
+      return matches.every(Boolean) ? matches.reduce((sum, points) => sum + points, 0) : 0
+    }))
+    return { course, score }
+  }).filter(item => item.score > 0).sort((first, second) => second.score - first.score)
+    .slice(0, resultLimit).map(({ course }) => course)
+}
+
+export function retrieveActivityCandidates(question: string, courses: readonly NavigatorCourse[], now = new Date()): ActivityCandidate[] {
+  const normalized = question.toLowerCase()
+  const asksCourses = courseMention.test(normalized) || otherProgramMention.test(normalized)
+  const asksEvents = eventMention.test(normalized)
+  const dates = requestedDates(normalized, now)
+  const mixed = asksCourses && asksEvents
+  const events = asksCourses && !asksEvents ? [] : retrieveActivities(question, now)
+  const matchingCourses = (asksEvents || dates) && !mixed ? [] : rankCourses(normalized, courses, asksCourses, mixed)
+  const results: ActivityCandidate[] = []
+  for (let index = 0; index < resultLimit && results.length < resultLimit; index++) {
+    const event = events[index]
+    if (event) results.push({
+      kind: 'event', id: event.id, title: event.title, url: announcementUrl(event.id),
+      date: event.date, dateTime: event.dateTime, location: event.location,
+      description: event.description, rationale: event.benefit,
+    })
+    const course = matchingCourses[index]
+    if (course && results.length < resultLimit) results.push({
+      kind: 'course', courseType: course.kind, id: course.id, title: course.title, url: course.url,
+      campus: course.campus, term: course.term, programme: course.kind === 'program' ? course.programme.title : undefined,
+      contactHours: course.contactHours, description: course.summary ?? '',
+      rationale: course.starterReason ?? course.summary ?? 'Содержание и условия уточни в карточке курса ВШЭ.',
+    })
+  }
+  return results
+}
+
+export function localActivityAnswer(candidates: readonly ActivityCandidate[]): ActivityAnswer {
   return {
     mode: 'local',
-    paragraphs: events.map(event => ({
-      text: `${event.title}. ${event.date}, ${event.location}. ${event.description}`,
-      sourceIds: [event.id],
-    })),
+    results: candidates.map(({ id, rationale }) => ({ id, rationale })),
   }
 }
 
-export function readActivityParagraphs(value: unknown, sourceIds: readonly EventId[]) {
+export function readActivityResults(value: unknown, sourceIds: readonly string[]) {
   if (!Array.isArray(value) || !value.length || value.length > resultLimit) return null
-  const allowed = new Set<string>(sourceIds)
-  const paragraphs: ActivityParagraph[] = []
+  const unused = new Set(sourceIds)
+  const results: ActivityMatch[] = []
   for (const item of value) {
     if (
-      !item || typeof item.text !== 'string' || !item.text.trim() || item.text.length > 900
-      || /https?:\/\/|www\.|\[[^\]]*\]\(/iu.test(item.text)
-      || !Array.isArray(item.sourceIds) || !item.sourceIds.length || item.sourceIds.length > resultLimit
-      || !item.sourceIds.every((id: unknown) => typeof id === 'string' && allowed.has(id))
+      !item || typeof item.id !== 'string' || !unused.delete(item.id)
+      || typeof item.rationale !== 'string' || !item.rationale.trim() || item.rationale.length > 450
+      || /https?:\/\/|www\.|\[[^\]]*\]\(|\b\d{1,2}:\d{2}\b|свободн\p{L}*\s+мест|запись\s+открыта/iu.test(item.rationale)
     ) return null
-    paragraphs.push({ text: item.text.trim(), sourceIds: [...new Set<EventId>(item.sourceIds)] })
+    results.push({ id: item.id, rationale: item.rationale.trim() })
   }
-  return paragraphs
+  return results
 }

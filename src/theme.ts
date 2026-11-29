@@ -11,6 +11,10 @@ const config = defineConfig({
         '0%, 100%': { scale: '1' },
         '69%': { scale: '1 1.026' },
       },
+      'navigator-search-dot': {
+        '0%, 65%, 100%': { translate: '0 0', opacity: 0.6 },
+        '32%': { translate: '0 -4px', opacity: 1 },
+      },
       'navigator-plan-pop': {
         '0%, 100%': { scale: '1' },
         '40%': { scale: '1.05' },
@@ -38,15 +42,6 @@ const config = defineConfig({
       },
       navigatorSurface: {
         value: { bg: 'catalog.surface', borderRadius: '3xl' },
-      },
-      navigatorGlass: {
-        value: {
-          bg: 'catalog.surface',
-          '@supports (backdrop-filter: blur(1px))': {
-            bg: 'whiteAlpha.900',
-            backdropFilter: 'blur(14px)',
-          },
-        },
       },
       catalogGrid: {
         value: { gap: '4', gridTemplateColumns: { base: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, listStyle: 'none' },

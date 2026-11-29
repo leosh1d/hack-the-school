@@ -5,6 +5,7 @@ import { studentEvents, type EventId } from './studentEvents.ts'
 
 export const navigatorStorageKey = 'hse-student-navigator-v1'
 export const campaignScheduleUrl = 'https://electives.hse.ru/OF_GI'
+export const programCourseParticipation = 'Уточни возможность посещения вольнослушателем или согласуй с руководителем своей ОП'
 
 const interestWords: Record<Topic, RegExp> = {
   business: /продукт|custdev|стартап|предприним|бизнес|консалт|финанс|карьер|клиент|венчур/iu,

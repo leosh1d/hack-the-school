@@ -26,7 +26,7 @@ class MockRecognition {
   onerror: ((event: { error: string }) => void) | null = null
   start() { MockRecognition.latest = this }
   stop() { this.onend?.() }
-  abort() {}
+  abort = vi.fn()
 }
 
 beforeEach(() => {
@@ -249,26 +249,63 @@ test('сохраняет курс, план и посещение между о�
   expect(screen.getAllByRole('article')).toHaveLength(16)
 })
 
-test('отвечает по анонсам со ссылками в нижнем поиске, когда генерация недоступна', async () => {
-  const request = vi.fn().mockRejectedValue(new Error('offline'))
+test('после отправки останавливает диктовку и показывает источники на отдельном экране', async () => {
+  let failRequest: (reason: Error) => void = () => {}
+  const request = vi.fn().mockImplementation(() => new Promise((_resolve, reject) => { failRequest = reject }))
+  vi.stubGlobal('fetch', request)
+  vi.stubGlobal('SpeechRecognition', MockRecognition)
+  const user = userEvent.setup()
+  renderWithChakra(<App />)
+  await skipIntro(user)
+  const search = () => screen.getByRole('textbox', { name: 'Спросить об активностях' })
+  expect(screen.queryByRole('button', { name: 'Найти активности' })).not.toBeInTheDocument()
+  expect(search()).toHaveAttribute('enterkeyhint', 'search')
+  await user.click(button('Продиктовать «Спросить об активностях»'))
+  await user.type(search(), 'Куда сходить про консалтинг?{Enter}')
+  expect(await screen.findByRole('status', { name: 'Ищем события и курсы' })).toBeVisible()
+  expect(screen.queryByRole('textbox', { name: 'Спросить об активностях' })).not.toBeInTheDocument()
+  expect(MockRecognition.latest.abort).toHaveBeenCalledOnce()
+  failRequest(new Error('offline'))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Результаты поиска' }))
+  expect(dialog.getByText('Подборка по каталогу')).toBeVisible()
+  expect(dialog.getByRole('link', { name: 'Анонс ВШЭ' }))
+    .toHaveAttribute('href', 'https://extra.hse.ru/announcements/1221086143.html')
+  await user.keyboard('{Escape}')
+  expect(await screen.findByRole('region', { name: 'Поиск по активностям' })).toHaveFocus()
+  await user.clear(search())
+  await user.type(search(), 'Китайская каллиграфия{Enter}')
+  expect(await screen.findByText('По этому запросу нет совпадений в событиях и курсах ВШЭ.')).toBeVisible()
+  expect(request).toHaveBeenCalledExactlyOnceWith('/api/activity-search', expect.objectContaining({
+    body: JSON.stringify({ question: 'Куда сходить про консалтинг?' }),
+  }))
+})
+
+test('показывает на одном экране событие и официальный курс с объяснениями ИИ', async () => {
+  const request = vi.fn().mockResolvedValue(Response.json({ mode: 'model', results: [
+    { id: '1189299392', rationale: 'Практика визуализации корпоративных данных.' },
+    { id: '1221086143', rationale: 'Разбор первых шагов в консалтинге.' },
+  ] }))
   vi.stubGlobal('fetch', request)
   const user = userEvent.setup()
   renderWithChakra(<App />)
   await skipIntro(user)
+  await user.type(screen.getByRole('textbox', { name: 'Спросить об активностях' }), 'События и курсы про консалтинг и инфографику{Enter}')
+  const dialog = within(await screen.findByRole('dialog', { name: 'Результаты поиска' }))
+  expect(dialog.getByText('Подборка ИИ')).toBeVisible()
+  expect(dialog.getByText('Практика визуализации корпоративных данных.')).toBeVisible()
+  expect(dialog.getByRole('link', { name: 'Курс на сайте ВШЭ' })).toHaveAttribute('href', 'https://www.hse.ru/edu/courses/1189299392')
+  expect(dialog.getByRole('link', { name: 'Анонс ВШЭ' })).toHaveAttribute('href', 'https://extra.hse.ru/announcements/1221086143.html')
+  await user.click(dialog.getByRole('button', { name: 'Закрыть результаты' }))
+  expect(await screen.findByRole('region', { name: 'Поиск по активностям' })).toHaveFocus()
+
   const search = screen.getByRole('textbox', { name: 'Спросить об активностях' })
-  expect(screen.queryByRole('button', { name: 'Найти активности' })).not.toBeInTheDocument()
-  expect(screen.queryByText('Вопрос может передаваться модели.')).not.toBeInTheDocument()
-  expect(search).toHaveAttribute('enterkeyhint', 'search')
-  await user.type(search, 'Куда сходить про консалтинг?{Enter}')
-  expect(await screen.findByRole('heading', { name: 'Локальный ответ по анонсам' })).toBeVisible()
-  expect(screen.getByRole('link', { name: /Источник 1.*YnP Talks/ }))
-    .toHaveAttribute('href', 'https://extra.hse.ru/announcements/1221086143.html')
   await user.clear(search)
-  await user.type(search, 'Китайская каллиграфия{Enter}')
-  expect(await screen.findByText('В анонсах нет совпадений по этому запросу.')).toBeVisible()
-  expect(request).toHaveBeenCalledExactlyOnceWith('/api/activity-search', expect.objectContaining({
-    body: JSON.stringify({ question: 'Куда сходить про консалтинг?' }),
-  }))
+  await user.type(search, 'Курс по продуктовой аналитике{Enter}')
+  const course = within(await screen.findByRole('dialog', { name: 'Результаты поиска' }))
+  expect(course.getByText('Подборка по каталогу')).toBeVisible()
+  expect(course.getByText('Уточни возможность посещения вольнослушателем или согласуй с руководителем своей ОП')).toBeVisible()
+  expect(course.getByRole('link', { name: 'Курс на сайте ВШЭ' })).toHaveAttribute('href', 'https://www.hse.ru/edu/courses/1189260444')
+  expect(course.queryByRole('link', { name: 'Анонс ВШЭ' })).not.toBeInTheDocument()
 })
 
 

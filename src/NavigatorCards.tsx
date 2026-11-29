@@ -2,7 +2,7 @@ import { Box, Button, Flex, Heading, Link, Stack, Text, chakra } from '@chakra-u
 import { useId, useRef, useState, type PointerEvent } from 'react'
 import { announcementUrl, type StudentEvent } from './studentEvents.ts'
 import {
-  campaignScheduleUrl, reasonForContext, usesStarterProfile,
+  campaignScheduleUrl, programCourseParticipation, reasonForContext, usesStarterProfile,
   type CourseChoice, type NavigatorCourse, type NavigatorState,
 } from './studentNavigator.ts'
 
@@ -187,7 +187,7 @@ export function CourseTile({ course, state, onChoice }: {
       {reason && <Text color="catalog.muted" fontSize="sm">По твоим интересам · {reason}</Text>}
       {course.kind === 'program' && (
         <Text color="hse.fg" fontSize="sm" ps="3" borderStartWidth="2px" borderColor="gsb.200">
-          Уточни возможность посещения вольнослушателем или согласуй с руководителем своей ОП
+          {programCourseParticipation}
         </Text>
       )}
       <Flex gap="2" wrap="wrap">
