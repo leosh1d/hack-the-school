@@ -88,7 +88,7 @@ export function VoiceField({ label, placeholder, value, setValue, multiline = fa
   }
 
   const attributes = {
-    value, placeholder, maxLength, minW: 0, bg: 'white', borderColor: 'catalog.border', borderRadius: 'xl',
+    value, placeholder, maxLength, minW: 0, bg: 'catalog.surface', borderColor: 'catalog.border', borderRadius: 'xl',
     onChange: (event: { target: { value: string } }) => setValue(event.target.value),
   }
 
@@ -99,8 +99,8 @@ export function VoiceField({ label, placeholder, value, setValue, multiline = fa
         {multiline ? <Textarea {...attributes} minH="28" resize="vertical" py="3" />
           : <Input {...attributes} ref={inputRef} type={search ? 'search' : 'text'} minH="12" />}
         <Button
-          type="button" variant={listening ? 'solid' : 'outline'} colorPalette={listening ? 'gsb' : 'hse'}
-          minW="12" minH="12" flexShrink="0" borderRadius="xl"
+          type="button" variant={listening ? 'solid' : 'ghost'} colorPalette={listening ? 'gsb' : 'hse'}
+          minW="12" minH="12" flexShrink="0" borderRadius="full" bg={listening ? undefined : 'hse.50'}
           aria-label={listening ? `Остановить диктовку «${label}»` : `Продиктовать «${label}»`}
           aria-pressed={listening} onClick={toggleDictation}
         >

@@ -11,7 +11,16 @@ const config = defineConfig({
         value: { bg: 'catalog.surface', borderWidth: '1px', borderColor: 'catalog.border', borderRadius: 'xl' },
       },
       navigatorSurface: {
-        value: { bg: 'white', borderWidth: '1px', borderColor: 'catalog.border', borderRadius: '2xl', boxShadow: 'xs' },
+        value: { bg: 'catalog.surface', borderRadius: '3xl' },
+      },
+      navigatorGlass: {
+        value: {
+          bg: 'catalog.surface',
+          '@supports (backdrop-filter: blur(1px))': {
+            bg: 'whiteAlpha.900',
+            backdropFilter: 'blur(14px)',
+          },
+        },
       },
       catalogGrid: {
         value: { gap: '4', gridTemplateColumns: { base: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, listStyle: 'none' },

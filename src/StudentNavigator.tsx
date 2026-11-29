@@ -1,4 +1,4 @@
-import { Box, Button, Collapsible, Container, Flex, Grid, Heading, Link, Stack, Text, chakra } from '@chakra-ui/react'
+import { Box, Button, Collapsible, Container, Flex, Heading, Link, Stack, Text, chakra } from '@chakra-ui/react'
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { ActivitySearch } from './ActivitySearch.tsx'
 import { Campaign, CourseTile, EventTile } from './NavigatorCards.tsx'
@@ -17,8 +17,8 @@ function PageHeading({ headingRef, title, description }: { headingRef: HeadingRe
   return (
     <Stack gap="2">
       <Heading
-        as="h1" ref={headingRef} tabIndex={-1} size={{ base: '4xl', md: '6xl' }} letterSpacing="tight"
-        lineHeight="1.05" _focusVisible={{ outline: 'none' }}
+        as="h1" ref={headingRef} tabIndex={-1} size={{ base: '4xl', md: '6xl' }} letterSpacing="-0.045em" fontWeight="semibold"
+        lineHeight="1.08" _focusVisible={{ outline: 'none' }}
       >
         {title}
       </Heading>
@@ -42,15 +42,15 @@ function Intro({ stage, headingRef, onComplete }: {
 
   return (
     <chakra.form onSubmit={submit} width="full">
-      <Stack layerStyle="navigatorSurface" gap="6" p={{ base: '5', md: '9' }}>
+      <Stack gap={{ base: '6', md: '8' }} pt={{ base: '4', md: '8' }}>
         <Text color="gsb.fg" fontSize="sm" fontWeight="semibold">Шаг {about ? '1' : '2'} из 2 · По желанию</Text>
         <PageHeading headingRef={headingRef} title={about ? 'Расскажи о себе' : 'Какие у тебя карьерные цели?'}
           description={about ? 'Твои интересы помогут подобрать события и факультативы.' : 'Лента учтёт навыки, которые ты хочешь применить или развить.'} />
         <VoiceField label={about ? 'О себе' : 'Карьерные цели'} value={answer} setValue={setAnswer} multiline
           placeholder={about ? 'Например, интересуюсь аналитикой и студенческими проектами' : 'Например, хочу научиться проводить интервью с клиентами'} />
-        <Flex gap="2" justify={{ md: 'end' }} wrap="wrap">
+        <Flex gap="2" justify={{ base: 'space-between', md: 'start' }} wrap="wrap">
           <Button type="button" variant="ghost" colorPalette="hse" minH="12" onClick={() => onComplete('')}>Пропустить</Button>
-          <Button type="submit" colorPalette="hse" borderRadius="xl" minH="12" disabled={!answer.trim()}>Продолжить</Button>
+          <Button type="submit" colorPalette="hse" borderRadius="full" minH="12" disabled={!answer.trim()}>Продолжить</Button>
         </Flex>
       </Stack>
     </chakra.form>
@@ -77,14 +77,14 @@ function EventFeed({ state, courses, headingRef, onCourse, onEvent }: {
       <Stack as="section" aria-labelledby="events-heading" gap={{ base: '3', md: '4' }}>
         <Collapsible.Root lazyMount unmountOnExit>
           <Flex justify="space-between" align="center" wrap="wrap" gap="2">
-            <Heading as="h2" id="events-heading" size={{ base: 'xl', md: '3xl' }} letterSpacing="tight">События ВШЭ</Heading>
+            <Heading as="h2" id="events-heading" size={{ base: 'xl', md: '3xl' }} fontWeight="semibold" letterSpacing="tight">События ВШЭ</Heading>
             <Flex align="center" gap="2">
               <Link href={eventCalendarUrl} target="_blank" rel="noreferrer" color="hse.fg" textDecoration="underline"
                 display="inline-flex" alignItems="center" minH="11" whiteSpace="nowrap" fontSize="sm"
               >Календарь ВШЭ</Link>
               <Collapsible.Trigger asChild>
-                <Button type="button" aria-label="Фильтр событий" size="sm" variant={search.trim() ? 'solid' : 'outline'}
-                  colorPalette="hse" minW="11" minH="11" px="2" borderRadius="xl">
+                <Button type="button" aria-label="Фильтр событий" size="sm" variant={search.trim() ? 'solid' : 'ghost'}
+                  colorPalette="hse" minW="11" minH="11" px="2" borderRadius="full">
                   <chakra.svg aria-hidden="true" viewBox="0 0 24 24" boxSize="5" fill="none" stroke="currentColor" strokeWidth="1.7"
                     strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16l-6 7v5l-4 2v-7z" /></chakra.svg>
                   <Text as="span" display={{ base: 'none', md: 'inline' }}>Фильтр</Text>
@@ -100,12 +100,12 @@ function EventFeed({ state, courses, headingRef, onCourse, onEvent }: {
         </Collapsible.Root>
         {notice && <Text role="status" color="hse.fg">{notice}</Text>}
         {!events.length && <Text color="catalog.muted">{search.trim() ? 'События не найдены. Попробуй другую тему.' : 'В ленте нет новых событий.'}</Text>}
-        <Grid gap="4" templateColumns={{ base: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }}>
+        <Stack gap={{ base: '3', md: '5' }}>
           {events.map(event => <EventTile key={event.id} event={event} state={state} onStatus={status => {
             onEvent(event.id, status)
             setNotice(status === 'visited' ? `«${event.title}» добавлено в историю профиля.` : '')
           }} />)}
-        </Grid>
+        </Stack>
       </Stack>
       <ActivitySearch />
     </Stack>
@@ -165,9 +165,9 @@ function Profile({ state, headingRef, onSave }: {
 
   return (
     <Stack gap="7">
-      <PageHeading headingRef={headingRef} title="Твой профиль" description="Дополняй интересы и следи за планами." />
+      <PageHeading headingRef={headingRef} title="Твой профиль" />
       <chakra.form onSubmit={submit}>
-        <Stack layerStyle="navigatorSurface" p={{ base: '4', md: '6' }} gap="4">
+        <Stack layerStyle="navigatorSurface" p={{ base: '4', md: '7' }} gap="5">
           <Heading as="h2" size="xl">Интересы и цели</Heading>
           <VoiceField label="О себе" placeholder="Чем занимаешься и что хочешь попробовать" value={about} setValue={setAbout} multiline />
           <VoiceField label="Карьерные цели" placeholder="Какие навыки хочешь развить" value={goals} setValue={setGoals} multiline />
@@ -177,16 +177,15 @@ function Profile({ state, headingRef, onSave }: {
           </Flex>
         </Stack>
       </chakra.form>
-      <Stack as="section" layerStyle="navigatorSurface" aria-labelledby="history-heading" p={{ base: '4', md: '6' }} gap="4">
+      <Stack as="section" layerStyle="navigatorSurface" aria-labelledby="history-heading" p={{ base: '4', md: '7' }} gap="4">
         <Heading as="h2" id="history-heading" size="xl">История событий</Heading>
-        <Text color="catalog.muted" fontSize="sm">Планы и посещения, отмеченные тобой.</Text>
         {(['planned', 'visited'] as const).map(status => {
           const events = studentEvents.filter(event => state.events[event.id] === status)
           return <Stack key={status} gap="2">
             <Heading as="h3" size="md">{status === 'planned' ? 'В планах' : 'Посещённые'}</Heading>
             {events.length > 0 ? (
               <Stack as="ul" listStyle="none" gap="2">
-                {events.map(event => <Stack as="li" key={event.id} gap="0.5" p="3" bg="hse.50" borderRadius="lg">
+                {events.map(event => <Stack as="li" key={event.id} gap="0.5" py="3" borderTopWidth="1px" borderColor="catalog.border">
                   <Text fontWeight="semibold">{event.title}</Text>
                   <chakra.time dateTime={event.dateTime} color="catalog.muted" fontSize="sm">{event.date}</chakra.time>
                 </Stack>)}
@@ -253,18 +252,23 @@ export function StudentNavigator({ hash }: { hash: string }) {
   }
 
   return (
-    <Box minH="100dvh" color="catalog.ink" bgGradient="to-br" gradientFrom="hse.100" gradientVia="gsb.50" gradientTo="white">
-      <Box as="header" bg="whiteAlpha.800" borderBottomWidth="1px" borderColor="catalog.border">
-        <Container maxW="6xl" px={{ base: '4', md: '7' }} py="3">
+    <Box minH="100dvh" color="catalog.ink" bg="catalog.canvas"
+      bgImage="radial-gradient(ellipse 44rem 22rem at 53% 0%, {colors.gsb.50} 0%, transparent 100%)"
+      bgRepeat="no-repeat"
+    >
+      <Box as="header" layerStyle="navigatorGlass" borderBottomWidth="1px" borderColor="catalog.border">
+        <Container maxW="52rem" px={{ base: '3', md: '6' }} py="2">
           <Flex justify="space-between" align="center" gap="2" wrap="wrap">
-            <Flex align="center" gap="2" flexShrink="0">
-              <Text bg="hse.solid" color="white" fontWeight="bold" fontSize="xs" borderRadius="lg" px="2.5" py="2">ВШБ</Text>
-              <Text fontWeight="bold" color="hse.fg">Навигатор</Text>
+            <Flex align="center" gap="1.5" flexShrink="0">
+              <Text color="gsb.fg" fontWeight="semibold" fontSize="xs">ВШБ</Text>
+              <Text fontWeight="semibold">Навигатор</Text>
             </Flex>
-            {state.stage === 'ready' && <Flex as="nav" aria-label="Разделы" gap="1">
+            {state.stage === 'ready' && <Flex as="nav" aria-label="Разделы" gap={{ base: '0', md: '1' }}>
               {pages.map(([label, href]) => {
                 const current = route === href
-                return <Button key={href} asChild variant={current ? 'subtle' : 'ghost'} colorPalette="hse" size="sm" minH="11" px={{ base: '2', md: '3' }} borderRadius="xl">
+                return <Button key={href} asChild variant="ghost" colorPalette="hse" size="sm" minW="11" minH="11"
+                  bg={current ? 'hse.50' : undefined} color={current ? 'catalog.ink' : 'catalog.muted'}
+                  fontWeight={current ? 'semibold' : 'medium'} px={{ base: '1.5', md: '3' }} borderRadius="full">
                   <a href={href} aria-current={current ? 'page' : undefined}>{label}</a>
                 </Button>
               })}
@@ -273,13 +277,14 @@ export function StudentNavigator({ hash }: { hash: string }) {
         </Container>
       </Box>
 
-      <Container as="main" maxW={state.stage === 'ready' ? '6xl' : '3xl'} px={{ base: '4', md: '7' }}
-        pt={{ base: '5', md: '11' }} pb={ready && route === '#/home' ? '0' : 'max(2.5rem, env(safe-area-inset-bottom))'}>
+      <Container as="main" maxW={ready ? '52rem' : '44rem'} px={{ base: '4', md: '6' }}
+        pt={{ base: '5', md: '14' }}
+        pb={ready && route === '#/home' ? 'max(0.5rem, env(safe-area-inset-bottom))' : 'max(2.5rem, env(safe-area-inset-bottom))'}>
         {state.stage === 'login' && (
-          <Stack layerStyle="navigatorSurface" p={{ base: '5', md: '10' }} gap="6">
+          <Stack pt={{ base: '7', md: '12' }} gap="6">
             <PageHeading headingRef={headingRef} title="Студенческий навигатор"
               description="Находи события и факультативы по темам, которые тебе интересны." />
-            <Button type="button" colorPalette="hse" minH="12" borderRadius="xl" alignSelf="start"
+            <Button type="button" colorPalette="hse" minH="12" borderRadius="full" alignSelf="start" px="6"
               onClick={() => setState(previous => ({ ...previous, stage: 'about' }))}>Войти через LMS</Button>
             <Text color="catalog.muted" fontSize="sm">Демовход. Учётные данные LMS не нужны.</Text>
           </Stack>

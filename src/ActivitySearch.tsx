@@ -76,8 +76,9 @@ export function ActivitySearch() {
   }
 
   return (
-    <Box as="section" aria-label="Поиск по активностям" position="sticky" bottom="0" zIndex="sticky"
-      bg="white" borderWidth="1px" borderColor="catalog.border" borderTopRadius="2xl" boxShadow="lg"
+    <Box as="section" aria-label="Поиск по активностям" position="sticky" bottom="max(0.5rem, env(safe-area-inset-bottom))" zIndex="sticky"
+      layerStyle="navigatorGlass" borderWidth="1px" borderColor="catalog.border" borderRadius="2xl"
+      boxShadow="0 6px 24px rgba(15, 45, 105, 0.07)"
     >
       {(loading || answer) && (
         <Stack gap="3" px={{ base: '3', md: '5' }} pt="3" pb="4" maxH="min(52dvh, 25rem)" overflowY="auto"
@@ -110,13 +111,13 @@ export function ActivitySearch() {
           ))}
         </Stack>
       )}
-      <chakra.form onSubmit={submit} px={{ base: '3', md: '5' }} pt="2" pb="max(0.75rem, env(safe-area-inset-bottom))"
+      <chakra.form onSubmit={submit} px={{ base: '3', md: '5' }} pt="2" pb="2"
         borderTopWidth={loading || answer ? '1px' : '0'} borderColor="catalog.border">
         <Grid templateColumns="minmax(0, 1fr) auto" gap="2">
           <VoiceField label="Спросить об активностях" placeholder="Например, где узнать о консалтинге?"
             value={input} setValue={setInput} maxLength={maxActivityQuestionLength} inputRef={inputRef} />
           <Button type="submit" aria-label="Найти активности" colorPalette="hse" minW="12" minH="12" mt="6"
-            borderRadius="xl" disabled={!input.trim() || loading}
+            borderRadius="full" disabled={!input.trim() || loading}
           >
             <chakra.svg aria-hidden="true" viewBox="0 0 24 24" boxSize="5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
               <path d="M12 19V5m-6 6 6-6 6 6" />
