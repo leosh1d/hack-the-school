@@ -110,7 +110,7 @@ export function ActivitySearch() {
         </Stack>
       )}
       <chakra.form onSubmit={submit}>
-        <VoiceField label="Спросить об активностях" placeholder="Спроси о событии" hideLabel enterKeyHint="search"
+        <VoiceField label="Спросить об активностях" placeholder="Спроси о событии" hideLabel enterKeyHint="search" glass
           value={input} setValue={setInput} maxLength={maxActivityQuestionLength} inputRef={inputRef} />
       </chakra.form>
     </Box>

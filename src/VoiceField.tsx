@@ -1,4 +1,5 @@
 import { Button, Field, Flex, Input, Text, Textarea, chakra } from '@chakra-ui/react'
+import { Glass } from 'glisse'
 import { useEffect, useRef, useState, type Dispatch, type HTMLAttributes, type RefObject, type SetStateAction } from 'react'
 
 type Recognition = {
@@ -16,7 +17,7 @@ type SpeechPlatform = {
   webkitSpeechRecognition?: new () => Recognition
 }
 
-export function VoiceField({ label, placeholder, value, setValue, multiline = false, maxLength = 1000, search = false, inputRef, hideLabel = false, enterKeyHint }: {
+export function VoiceField({ label, placeholder, value, setValue, multiline = false, maxLength = 1000, search = false, inputRef, hideLabel = false, enterKeyHint, glass = false }: {
   label: string
   placeholder: string
   value: string
@@ -27,6 +28,7 @@ export function VoiceField({ label, placeholder, value, setValue, multiline = fa
   inputRef?: RefObject<HTMLInputElement | null>
   hideLabel?: boolean
   enterKeyHint?: HTMLAttributes<HTMLInputElement>['enterKeyHint']
+  glass?: boolean
 }) {
   const active = useRef<Recognition | null>(null)
   const [listening, setListening] = useState(false)
@@ -99,8 +101,18 @@ export function VoiceField({ label, placeholder, value, setValue, multiline = fa
   return (
     <Field.Root gap="1.5">
       <Field.Label fontWeight="semibold" srOnly={hideLabel}>{label}</Field.Label>
-      <Flex align={multiline ? 'start' : 'center'} width="full" bg="catalog.surface" pe="1"
-        borderWidth="1px" borderColor="catalog.border" borderRadius={multiline ? '2xl' : 'full'}
+      <Flex as={glass ? Glass : undefined} data-theme={glass ? 'light' : undefined}
+        align={multiline ? 'start' : 'center'} width="full" bg={glass ? undefined : 'catalog.surface'} pe="1"
+        borderWidth="1px" borderColor={glass ? 'transparent' : 'catalog.border'} borderRadius={multiline ? '2xl' : 'full'}
+        css={glass ? {
+          '--lg-glass': '{colors.whiteAlpha.700}',
+          '--lg-edge': '{colors.catalog.border}',
+          '--lg-drop': 'transparent',
+          '--lg-blur': '8px',
+          '--lg-glass-bend': '0.22',
+          '--lg-glass-dispersion': '0.04',
+          '--lg-rim-shine': '0.18',
+        } : undefined}
         _focusWithin={{ outline: '2px solid', outlineColor: 'hse.700', outlineOffset: '1px' }}>
         {multiline ? <Textarea {...attributes} unstyled minH="32" resize="vertical" py="3.5" />
           : <Input {...attributes} unstyled ref={inputRef} type={search ? 'search' : 'text'} enterKeyHint={enterKeyHint} minH="12" />}

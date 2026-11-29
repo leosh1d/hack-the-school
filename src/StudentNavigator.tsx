@@ -25,7 +25,7 @@ function NavigatorNavigation({ route }: { route: keyof typeof navigation }) {
   return (
     <Box as="header" position="sticky" top="0" zIndex="sticky">
       <Box aria-hidden="true" position="absolute" inset="0" pointerEvents="none"
-        backdropFilter="blur(18px)" maskImage="linear-gradient(black 25%, transparent 100%)" />
+        bg="whiteAlpha.300" backdropFilter="blur(18px)" maskImage="linear-gradient(black 25%, transparent 100%)" />
       <Container as="nav" aria-label="Разделы" maxW="52rem" px={{ base: '4', md: '6' }}
         pt="max(0.375rem, env(safe-area-inset-top))" pb="1" position="relative" display="flex" justifyContent="space-between"
       >
