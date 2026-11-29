@@ -76,7 +76,9 @@ export function ActivitySearch() {
   }
 
   return (
-    <Box as="section" aria-label="Поиск по активностям" position="sticky" bottom="max(0.5rem, env(safe-area-inset-bottom))" zIndex="sticky">
+    <Box as="section" aria-label="Поиск по активностям" position="sticky" bottom="max(0.5rem, env(safe-area-inset-bottom))" zIndex="sticky"
+      display="grid" gridTemplateColumns="minmax(0, 1fr)"
+    >
       {(loading || answer) && (
         <Stack gap="3" px={{ base: '3', md: '5' }} pt="3" pb="4" mb="2" maxH="min(52dvh, 25rem)" overflowY="auto"
           layerStyle="navigatorGlass" borderWidth="1px" borderColor="catalog.border" borderRadius="2xl"
@@ -109,13 +111,14 @@ export function ActivitySearch() {
           ))}
         </Stack>
       )}
-      <chakra.form onSubmit={submit} w="full" maxW={loading || answer ? 'full' : '14rem'} mx="auto"
-        _focusWithin={{ maxW: 'full' }}
+      <chakra.form onSubmit={submit} w={loading || answer ? 'full' : 'min(14rem, 100%)'}
+        maxW="calc(100% + 0.5rem)" justifySelf="unsafe center"
+        _focusWithin={{ w: 'full' }}
         _motionSafe={{
-          transition: 'max-width 200ms ease-out',
+          transition: 'width 160ms ease-out',
           _focusWithin: {
-            transitionDuration: '360ms',
-            transitionTimingFunction: 'linear(0, 0.48 14%, 0.8 30%, 1 48% 53%, 0.94 68%, 1 86%, 0.99 94%, 1)',
+            transitionDuration: '210ms',
+            transitionTimingFunction: 'linear(0, 0.36 14%, 0.68 29%, 0.92 47%, 1.02 72%, 1)',
           },
         }}
         onMouseDown={event => {
