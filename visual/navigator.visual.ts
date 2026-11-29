@@ -110,9 +110,13 @@ test('факультативы ВШЭ с реальной нагрузкой и 
 
 test('профиль с планом и отмеченным посещением', async ({ page }) => {
   await openFeed(page, 'Хочу узнать о предпринимательстве')
-  const risk = page.getByRole('article', { name: riskName })
-  await risk.getByRole('button', { name: 'Планирую', exact: true }).click()
-  await risk.getByRole('button', { name: 'Отметить как посещённое' }).click()
+  await page.evaluate(`{
+    const key = 'hse-student-navigator-v1';
+    const state = JSON.parse(localStorage.getItem(key));
+    state.events['1221085874'] = 'visited';
+    localStorage.setItem(key, JSON.stringify(state));
+  }`)
+  await page.reload()
   await page.getByRole('article', { name: festivalName }).getByRole('button', { name: 'Планирую', exact: true }).click()
   await link(page, 'Профиль').click()
   await expect(heading(page, 'Твой профиль')).toBeFocused()
@@ -192,6 +196,7 @@ test('нижний поиск на узком экране оставляет п
   const planned = lastEvent.getByRole('button', { name: 'Убрать из планов' })
   await expect(planned).toHaveAttribute('aria-pressed', 'true')
   await expect(planned).toHaveCSS('animation-name', 'none')
+  await expect(lastEvent.getByText('В твоих планах')).toHaveCSS('animation-name', 'none')
   await expect(planned.locator('[aria-hidden="true"]')).toBeHidden()
   await search.click()
   await expect(search).toBeFocused()

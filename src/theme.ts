@@ -15,6 +15,11 @@ const config = defineConfig({
         '0%, 100%': { scale: '1' },
         '40%': { scale: '1.05' },
       },
+      'navigator-plan-badge': {
+        '0%': { opacity: 0, scale: '0.88' },
+        '65%': { opacity: 1, scale: '1.03' },
+        '100%': { opacity: 1, scale: '1' },
+      },
       'navigator-plan-particle': {
         '0%': {
           opacity: 0,

@@ -5,7 +5,7 @@ import { Campaign, CourseTile, EventTile } from './NavigatorCards.tsx'
 import { VoiceField } from './VoiceField.tsx'
 import {
   campaignCourses, loadNavigatorCourses, matchesSearch, navigatorStorageKey, orderForContext, restoreNavigator, usesStarterProfile,
-  type CourseChoice, type EventProgress, type NavigatorCourse, type NavigatorState,
+  type CourseChoice, type NavigatorCourse, type NavigatorState,
 } from './studentNavigator.ts'
 import { officialCatalogUrl } from './officialCatalog.ts'
 import { eventCalendarUrl, studentEvents, type EventId } from './studentEvents.ts'
@@ -106,10 +106,9 @@ function EventFeed({ state, courses, headingRef, onCourse, onEvent }: {
   headingRef: HeadingRef
   courses: readonly NavigatorCourse[]
   onCourse: (id: string, choice: CourseChoice) => void
-  onEvent: (id: EventId, next: EventProgress | undefined) => void
+  onEvent: (id: EventId, next: 'planned' | undefined) => void
 }) {
   const [search, setSearch] = useState('')
-  const [notice, setNotice] = useState('')
   const events = orderForContext(studentEvents, state).filter(event =>
     state.events[event.id] !== 'visited' && matchesSearch([event.title, event.category, event.description, event.location, event.keywords], search),
   )
@@ -142,13 +141,9 @@ function EventFeed({ state, courses, headingRef, onCourse, onEvent }: {
             </Box>
           </Collapsible.Content>
         </Collapsible.Root>
-        {notice && <Text role="status" color="hse.fg">{notice}</Text>}
         {!events.length && <Text color="catalog.muted">{search.trim() ? 'События не найдены. Попробуй другую тему.' : 'В ленте нет новых событий.'}</Text>}
         <Stack gap={{ base: '3', md: '5' }}>
-          {events.map(event => <EventTile key={event.id} event={event} state={state} onStatus={status => {
-            onEvent(event.id, status)
-            setNotice(status === 'visited' ? `«${event.title}» добавлено в историю профиля.` : '')
-          }} />)}
+          {events.map(event => <EventTile key={event.id} event={event} state={state} onStatus={status => onEvent(event.id, status)} />)}
         </Stack>
       </Stack>
       <NavigatorEdgeBlur edge="bottom" />
@@ -314,7 +309,7 @@ export function StudentNavigator({ hash }: { hash: string }) {
     }))
   }
 
-  function changeEvent(id: EventId, status: EventProgress | undefined) {
+  function changeEvent(id: EventId, status: 'planned' | undefined) {
     setState(current => ({ ...current, events: { ...current.events, [id]: status } }))
   }
 

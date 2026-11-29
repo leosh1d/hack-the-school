@@ -3,7 +3,7 @@ import { useId, useRef, useState, type PointerEvent } from 'react'
 import { announcementUrl, type StudentEvent } from './studentEvents.ts'
 import {
   campaignScheduleUrl, reasonForContext, usesStarterProfile,
-  type CourseChoice, type EventProgress, type NavigatorCourse, type NavigatorState,
+  type CourseChoice, type NavigatorCourse, type NavigatorState,
 } from './studentNavigator.ts'
 
 const planParticles = [
@@ -64,7 +64,7 @@ export function Campaign({ state, courses, onChoice }: {
 export function EventTile({ event, state, onStatus }: {
   event: StudentEvent
   state: NavigatorState
-  onStatus: (status: EventProgress | undefined) => void
+  onStatus: (status: 'planned' | undefined) => void
 }) {
   const headingId = useId()
   const planned = state.events[event.id] === 'planned'
@@ -77,7 +77,8 @@ export function EventTile({ event, state, onStatus }: {
       <Flex gap="2" align="center" wrap="wrap">
         <Text fontWeight="semibold" fontSize="xs" color="gsb.fg">{event.category}</Text>
         {planned && <Text fontSize="xs" fontWeight="semibold" borderRadius="full" px="2" py="0.5"
-          color="hse.fg" bg="hse.50">В твоих планах</Text>}
+          color="hse.fg" bg="hse.50" _motionSafe={animatePlan ? { animation: 'navigator-plan-badge 220ms ease-out' } : undefined}
+        >В твоих планах</Text>}
       </Flex>
       <Heading as="h3" id={headingId} size={{ base: 'xl', md: '2xl' }} fontWeight="semibold" letterSpacing="tight">{event.title}</Heading>
       <Flex align="baseline" gapX="4" gapY="1" wrap="wrap" color="catalog.muted" fontSize="sm">
@@ -116,10 +117,6 @@ export function EventTile({ event, state, onStatus }: {
             </Box>
           )}
         </Button>
-        {planned && (
-          <Button type="button" minH="11" size="sm" variant="ghost" borderRadius="full" colorPalette="hse"
-            onClick={() => onStatus('visited')}>Отметить как посещённое</Button>
-        )}
         <Button asChild minH="11" size="sm" variant="plain" colorPalette="hse">
           <a href={announcementUrl(event.id)} target="_blank" rel="noreferrer">Анонс ВШЭ <span aria-hidden="true">↗</span></a>
         </Button>

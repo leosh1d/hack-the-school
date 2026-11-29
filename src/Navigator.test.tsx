@@ -2,7 +2,7 @@ import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
-import { campaignCourses, loadNavigatorCourses } from './studentNavigator.ts'
+import { campaignCourses, loadNavigatorCourses, navigatorStorageKey } from './studentNavigator.ts'
 import { renderWithChakra } from './test/render.tsx'
 
 const button = (name: string) => screen.getByRole('button', { name })
@@ -210,22 +210,21 @@ test('при отказе микрофона и без Speech API позволя
 
 test('сохраняет курс, план и посещение между открытиями', async () => {
   const user = userEvent.setup()
+  localStorage.setItem(navigatorStorageKey, JSON.stringify({ stage: 'ready', events: { '1221085874': 'visited' } }))
   const initial = renderWithChakra(<App />)
   const title = 'Анализ данных и инфографика в корпоративных системах управления'
   const riskName = 'Искусство управления рисками: наука против неопределенности'
   const festivalName = 'Фестиваль студенческого творчества MEDIAJAM 4ever'
-  await skipIntro(user)
   await user.click(await screen.findByRole('button', { name: `Сохранить курс «${title}»` }))
   expect(link('График выбора дисциплин')).toHaveAttribute('href', 'https://electives.hse.ru/OF_GI')
   expect(screen.getByText(/14 декабря 10:50.*15 и 18 декабря/)).toBeVisible()
-  const risk = within(screen.getByRole('article', { name: riskName }))
-  await user.click(risk.getByRole('button', { name: 'Планирую' }))
-  expect(risk.getByText('В твоих планах')).toBeVisible()
-  await user.click(risk.getByRole('button', { name: 'Убрать из планов' }))
-  await user.click(risk.getByRole('button', { name: 'Планирую' }))
-  await user.click(risk.getByRole('button', { name: 'Отметить как посещённое' }))
   expect(screen.queryByRole('article', { name: riskName })).not.toBeInTheDocument()
   const festival = within(screen.getByRole('article', { name: festivalName }))
+  await user.click(festival.getByRole('button', { name: 'Планирую' }))
+  expect(festival.getByText('В твоих планах')).toBeVisible()
+  expect(festival.queryByRole('button', { name: 'Отметить как посещённое' })).not.toBeInTheDocument()
+  await user.click(festival.getByRole('button', { name: 'Убрать из планов' }))
+  expect(festival.queryByText('В твоих планах')).not.toBeInTheDocument()
   await user.click(festival.getByRole('button', { name: 'Планирую' }))
   await user.click(link('Открыть каталог'))
   const chart = within(await screen.findByRole('article', { name: title }))
