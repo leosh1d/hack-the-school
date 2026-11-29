@@ -10,6 +10,9 @@ const config = defineConfig({
       catalogSurface: {
         value: { bg: 'catalog.surface', borderWidth: '1px', borderColor: 'catalog.border', borderRadius: 'xl' },
       },
+      navigatorSurface: {
+        value: { bg: 'white', borderWidth: '1px', borderColor: 'catalog.border', borderRadius: '2xl', boxShadow: 'xs' },
+      },
       catalogGrid: {
         value: { gap: '4', gridTemplateColumns: { base: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, listStyle: 'none' },
       },

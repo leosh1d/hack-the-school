@@ -24,7 +24,7 @@ async function expectScreen(page: Page, name: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/electives')
   await expect(page.getByRole('heading', { name: 'Что тебе интересно?', level: 1 })).toBeVisible()
 })
 

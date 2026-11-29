@@ -1,0 +1,269 @@
+import { Box, Button, Container, Flex, Grid, Heading, Link, Stack, Text, chakra } from '@chakra-ui/react'
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
+import { CourseSearch } from './CourseSearch.tsx'
+import { Campaign, CourseTile, EventTile } from './NavigatorCards.tsx'
+import { VoiceField } from './VoiceField.tsx'
+import {
+  matchesSearch, navigatorStorageKey, orderForContext, restoreNavigator, studentCourses, studentEvents,
+  type CourseChoice, type CourseId, type EventId, type EventProgress, type NavigatorState,
+} from './studentNavigator.ts'
+import { officialCatalogUrl } from './officialCatalog.ts'
+
+type HeadingRef = RefObject<HTMLHeadingElement | null>
+const pages = [['Лента', '#/home'], ['Курсы', '#/courses'], ['Профиль', '#/profile']] as const
+
+function PageHeading({ headingRef, title, description }: { headingRef: HeadingRef; title: string; description?: string }) {
+  return (
+    <Stack gap="2">
+      <Heading
+        as="h1" ref={headingRef} tabIndex={-1} size={{ base: '4xl', md: '6xl' }} letterSpacing="tight"
+        lineHeight="1.05" _focusVisible={{ outline: 'none' }}
+      >
+        {title}
+      </Heading>
+      {description && <Text fontSize={{ base: 'md', md: 'lg' }} color="catalog.muted" maxW="2xl">{description}</Text>}
+    </Stack>
+  )
+}
+
+function Intro({ stage, headingRef, onComplete }: {
+  stage: 'about' | 'goals'
+  headingRef: HeadingRef
+  onComplete: (answer: string) => void
+}) {
+  const [answer, setAnswer] = useState('')
+  const about = stage === 'about'
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    onComplete(answer.trim())
+  }
+
+  return (
+    <chakra.form onSubmit={submit} width="full">
+      <Stack layerStyle="navigatorSurface" gap="6" p={{ base: '5', md: '9' }}>
+        <Text color="gsb.fg" fontSize="sm" fontWeight="semibold">Шаг {about ? '1' : '2'} из 2 · По желанию</Text>
+        <PageHeading headingRef={headingRef} title={about ? 'Расскажи о себе' : 'Какие у тебя карьерные цели?'}
+          description={about ? 'Твои интересы помогут подобрать события и факультативы.' : 'Лента учтёт навыки, которые ты хочешь применить или развить.'} />
+        <VoiceField label={about ? 'О себе' : 'Карьерные цели'} value={answer} setValue={setAnswer} multiline
+          placeholder={about ? 'Например, интересуюсь аналитикой и студенческими проектами' : 'Например, хочу научиться проводить интервью с клиентами'} />
+        <Flex gap="2" justify={{ md: 'end' }} wrap="wrap">
+          <Button type="button" variant="ghost" colorPalette="hse" minH="12" onClick={() => onComplete('')}>Пропустить</Button>
+          <Button type="submit" colorPalette="hse" borderRadius="xl" minH="12" disabled={!answer.trim()}>Продолжить</Button>
+        </Flex>
+      </Stack>
+    </chakra.form>
+  )
+}
+
+function EventFeed({ state, headingRef, onCourse, onEvent }: {
+  state: NavigatorState
+  headingRef: HeadingRef
+  onCourse: (id: CourseId, choice: CourseChoice) => void
+  onEvent: (id: EventId, next: EventProgress | undefined) => void
+}) {
+  const [search, setSearch] = useState('')
+  const [notice, setNotice] = useState('')
+  const events = orderForContext(studentEvents, state).filter(event =>
+    state.events[event.id] !== 'completed' && matchesSearch([event.title, event.category, event.description, event.location], search),
+  )
+
+  return (
+    <Stack gap={{ base: '5', md: '10' }}>
+      <PageHeading headingRef={headingRef} title="Твоя лента" description="События, студенческие проекты и факультативы ВШЭ." />
+      <Campaign state={state} onChoice={onCourse} />
+      <Stack as="section" aria-labelledby="events-heading" gap={{ base: '3', md: '4' }}>
+        <Heading as="h2" id="events-heading" size={{ base: '2xl', md: '3xl' }} letterSpacing="tight">Предстоящие события</Heading>
+        <Text color="catalog.muted">Демонстрационные события и запись.</Text>
+        <Box maxW="xl">
+          <VoiceField label="Поиск событий" placeholder="Название, тема или формат" value={search} setValue={setSearch} maxLength={120} search />
+        </Box>
+        {notice && <Text role="status" color="hse.fg">{notice}</Text>}
+        {!events.length && <Text color="catalog.muted">{search.trim() ? 'События не найдены. Попробуй другую тему.' : 'Нет предстоящих событий.'}</Text>}
+        <Grid gap="4" templateColumns={{ base: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }}>
+          {events.map(event => <EventTile key={event.id} event={event} state={state} onStatus={status => {
+            onEvent(event.id, status)
+            setNotice(status === 'completed' ? `«${event.title}» добавлено в историю профиля.` : '')
+          }} />)}
+        </Grid>
+      </Stack>
+    </Stack>
+  )
+}
+
+function Courses({ state, headingRef, onChoice }: {
+  state: NavigatorState
+  headingRef: HeadingRef
+  onChoice: (id: CourseId, choice: CourseChoice) => void
+}) {
+  const [search, setSearch] = useState('')
+  const courses = orderForContext(studentCourses, state).filter(course =>
+    matchesSearch([course.title, course.teacher, course.faculty, course.description], search),
+  )
+  return (
+    <Stack gap="6">
+      <PageHeading headingRef={headingRef} title="Факультативы"
+        description="Демоподборка. Курсы, преподаватели, факультеты и нагрузка приведены для примера." />
+      <Link href="#/official" color="hse.fg" fontWeight="semibold" alignSelf="start" textDecoration="underline">
+        Официальный каталог ВШЭ <Box as="span" aria-hidden="true">↗</Box>
+      </Link>
+      <Box maxW="xl">
+        <VoiceField label="Поиск курсов" placeholder="Например, инфографика" value={search} setValue={setSearch} maxLength={120} search />
+      </Box>
+      {!courses.length && <Text color="catalog.muted">Курсы не найдены. Попробуй другое название или тему.</Text>}
+      <Stack gap="4">
+        {courses.map(course => <CourseTile key={course.id} course={course} state={state}
+          onChoice={choice => onChoice(course.id, choice)} />)}
+      </Stack>
+    </Stack>
+  )
+}
+
+function Profile({ state, headingRef, onSave }: {
+  state: NavigatorState
+  headingRef: HeadingRef
+  onSave: (about: string, goals: string) => void
+}) {
+  const [about, setAbout] = useState(state.about)
+  const [goals, setGoals] = useState(state.goals)
+  const [saved, setSaved] = useState(false)
+  const changed = about.trim() !== state.about || goals.trim() !== state.goals
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    onSave(about.trim(), goals.trim())
+    setSaved(true)
+  }
+
+  return (
+    <Stack gap="7">
+      <PageHeading headingRef={headingRef} title="Твой профиль" description="Дополняй интересы и следи за записями на события." />
+      <chakra.form onSubmit={submit}>
+        <Stack layerStyle="navigatorSurface" p={{ base: '4', md: '6' }} gap="4">
+          <Heading as="h2" size="xl">Интересы и цели</Heading>
+          <VoiceField label="О себе" placeholder="Чем занимаешься и что хочешь попробовать" value={about} setValue={setAbout} multiline />
+          <VoiceField label="Карьерные цели" placeholder="Какие навыки хочешь развить" value={goals} setValue={setGoals} multiline />
+          <Flex align="center" wrap="wrap" gap="3">
+            <Button type="submit" colorPalette="hse" minH="12" borderRadius="xl" disabled={!changed}>Сохранить профиль</Button>
+            {saved && !changed && <Text role="status" color="hse.fg">Профиль сохранён.</Text>}
+          </Flex>
+        </Stack>
+      </chakra.form>
+      <Stack as="section" layerStyle="navigatorSurface" aria-labelledby="history-heading" p={{ base: '4', md: '6' }} gap="4">
+        <Heading as="h2" id="history-heading" size="xl">История событий</Heading>
+        <Text color="catalog.muted" fontSize="sm">Демозаписи и отмеченные посещения.</Text>
+        {(['registered', 'completed'] as const).map(status => {
+          const events = studentEvents.filter(event => state.events[event.id] === status)
+          return <Stack key={status} gap="2">
+            <Heading as="h3" size="md">{status === 'registered' ? 'Записался' : 'Прошедшие'}</Heading>
+            {events.length > 0 ? (
+              <Stack as="ul" listStyle="none" gap="2">
+                {events.map(event => <Stack as="li" key={event.id} gap="0.5" p="3" bg="hse.50" borderRadius="lg">
+                  <Text fontWeight="semibold">{event.title}</Text>
+                  <chakra.time dateTime={event.dateTime} color="catalog.muted" fontSize="sm">{event.date}</chakra.time>
+                </Stack>)}
+              </Stack>
+            ) : <Text color="catalog.muted" fontSize="sm">Пока пусто.</Text>}
+          </Stack>
+        })}
+      </Stack>
+    </Stack>
+  )
+}
+
+export function StudentNavigator({ hash }: { hash: string }) {
+  const [state, setState] = useState(restoreNavigator)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const route = pages.some(([, href]) => href === hash) || hash === '#/official' ? hash : '#/home'
+  const screen = state.stage === 'ready' ? route : state.stage
+  const previousScreen = useRef(screen)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(navigatorStorageKey, JSON.stringify(state))
+    } catch {
+      // The prototype also runs without browser storage.
+    }
+  }, [state])
+
+  useEffect(() => {
+    if (previousScreen.current === screen) return
+    previousScreen.current = screen
+    headingRef.current?.focus()
+  }, [screen])
+
+  function finishIntro(answer: string) {
+    if (state.stage === 'about') {
+      setState({ ...state, about: answer, stage: 'goals' })
+    } else {
+      if (window.location.hash) window.location.hash = '#/home'
+      setState({ ...state, goals: answer, stage: 'ready' })
+    }
+  }
+
+  function chooseCourse(id: CourseId, choice: CourseChoice) {
+    setState(current => ({
+      ...current,
+      courses: { ...current.courses, [id]: current.courses[id] === choice ? undefined : choice },
+    }))
+  }
+
+  function changeEvent(id: EventId, status: EventProgress | undefined) {
+    setState(current => ({ ...current, events: { ...current.events, [id]: status } }))
+  }
+
+  return (
+    <Box minH="100dvh" color="catalog.ink" bgGradient="to-br" gradientFrom="hse.100" gradientVia="gsb.50" gradientTo="white">
+      <Box as="header" bg="whiteAlpha.800" borderBottomWidth="1px" borderColor="catalog.border">
+        <Container maxW="6xl" px={{ base: '4', md: '7' }} py="3">
+          <Flex justify="space-between" align="center" gap="2" wrap="wrap">
+            <Flex align="center" gap="2" flexShrink="0">
+              <Text bg="hse.solid" color="white" fontWeight="bold" fontSize="xs" borderRadius="lg" px="2.5" py="2">ВШБ</Text>
+              <Text fontWeight="bold" color="hse.fg">Навигатор</Text>
+            </Flex>
+            {state.stage === 'ready' && <Flex as="nav" aria-label="Разделы" gap="1">
+              {pages.map(([label, href]) => {
+                const current = route === href || (route === '#/official' && href === '#/courses')
+                return <Button key={href} asChild variant={current ? 'subtle' : 'ghost'} colorPalette="hse" size="sm" minH="11" px={{ base: '2', md: '3' }} borderRadius="xl">
+                  <a href={href} aria-current={current ? 'page' : undefined}>{label}</a>
+                </Button>
+              })}
+            </Flex>}
+          </Flex>
+        </Container>
+      </Box>
+
+      <Container as="main" maxW={state.stage === 'ready' ? '6xl' : '3xl'} px={{ base: '4', md: '7' }}
+        pt={{ base: '5', md: '11' }} pb="max(2.5rem, env(safe-area-inset-bottom))">
+        {state.stage === 'login' && (
+          <Stack layerStyle="navigatorSurface" p={{ base: '5', md: '10' }} gap="6">
+            <PageHeading headingRef={headingRef} title="Студенческий навигатор"
+              description="Находи события и факультативы по темам, которые тебе интересны." />
+            <Button type="button" colorPalette="hse" minH="12" borderRadius="xl" alignSelf="start"
+              onClick={() => setState(previous => ({ ...previous, stage: 'about' }))}>Войти через LMS</Button>
+            <Text color="catalog.muted" fontSize="sm">Демовход. Учётные данные LMS не нужны.</Text>
+          </Stack>
+        )}
+        {(state.stage === 'about' || state.stage === 'goals') && (
+          <Intro key={state.stage} stage={state.stage} headingRef={headingRef} onComplete={finishIntro} />
+        )}
+        {state.stage === 'ready' && route === '#/home' && (
+          <EventFeed state={state} headingRef={headingRef} onCourse={chooseCourse} onEvent={changeEvent} />
+        )}
+        {state.stage === 'ready' && route === '#/courses' && <Courses state={state} headingRef={headingRef} onChoice={chooseCourse} />}
+        {state.stage === 'ready' && route === '#/official' && <Stack gap="6">
+          <PageHeading headingRef={headingRef} title="Каталог ВШЭ"
+            description="Общеуниверситетские факультативы московского кампуса ВШЭ на 2026/2027 учебный год." />
+          <Flex gap="4" wrap="wrap">
+            <Link href="#/courses" color="hse.fg" textDecoration="underline">К подборке</Link>
+            <Link href={officialCatalogUrl} color="hse.fg" target="_blank" rel="noreferrer" textDecoration="underline">Открыть каталог на сайте ВШЭ</Link>
+          </Flex>
+          <CourseSearch dictation />
+        </Stack>}
+        {state.stage === 'ready' && route === '#/profile' && (
+          <Profile state={state} headingRef={headingRef} onSave={(about, goals) => setState(current => ({ ...current, about, goals }))} />
+        )}
+      </Container>
+    </Box>
+  )
+}

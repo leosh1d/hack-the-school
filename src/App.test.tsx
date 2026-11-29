@@ -11,7 +11,7 @@ const next = (user: User) => user.click(button('Дальше'))
 
 beforeEach(() => {
   localStorage.clear()
-  window.history.replaceState(null, '', '/')
+  window.history.replaceState(null, '', '/#/electives')
 })
 
 test('проходит несколько направлений, раскрывает ML и NLP и редактирует интересы', async () => {
@@ -140,7 +140,7 @@ test('из прямой ссылки на чат возвращается к а�
   renderWithChakra(<App />)
   expect(screen.getByRole('heading', { name: 'Чат по факультативам' })).toBeVisible()
   await user.click(button('К анкете'))
-  expect(window.location.hash).toBe('')
+  expect(window.location.hash).toBe('#/electives')
   expect(screen.getByRole('heading', { name: 'Что тебе интересно?' })).toHaveFocus()
   expect(checkbox('Данные и визуализация')).toBeChecked()
 })

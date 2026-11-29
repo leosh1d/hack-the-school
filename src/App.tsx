@@ -4,12 +4,14 @@ import { CourseChat, chatHash } from './CourseChat.tsx'
 import { CourseSearch } from './CourseSearch.tsx'
 import { ProfileForm } from './ProfileForm.tsx'
 import { Recommendations } from './Recommendations.tsx'
+import { StudentNavigator } from './StudentNavigator.tsx'
 import { cleanTrail, restoreTrail, trailCourses, trailStorageKey, type TrailState } from './courseTrail.ts'
 
 type View = 'profile' | 'catalog'
 const isChatRoute = () => window.location.hash === chatHash
+const legacyHash = '#/electives'
 
-function App() {
+function ElectiveDiscovery() {
   const [view, setView] = useState<View>('profile')
   const [trail, setTrail] = useState(restoreTrail)
   const [isChat, setIsChat] = useState(isChatRoute)
@@ -62,7 +64,7 @@ function App() {
       return
     }
 
-    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    window.history.replaceState(window.history.state, '', legacyHash)
     setIsChat(false)
   }
 
@@ -135,4 +137,18 @@ function App() {
   )
 }
 
-export default App
+export default function App() {
+  const [hash, setHash] = useState(() => window.location.hash)
+
+  useEffect(() => {
+    const update = () => setHash(window.location.hash)
+    window.addEventListener('hashchange', update)
+    window.addEventListener('popstate', update)
+    return () => {
+      window.removeEventListener('hashchange', update)
+      window.removeEventListener('popstate', update)
+    }
+  }, [])
+
+  return hash === legacyHash || hash === chatHash ? <ElectiveDiscovery /> : <StudentNavigator hash={hash} />
+}
