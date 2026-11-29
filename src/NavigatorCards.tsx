@@ -1,5 +1,6 @@
 import { Box, Button, Flex, Heading, Link, Stack, Text, chakra } from '@chakra-ui/react'
 import { useId, useRef, useState, type PointerEvent } from 'react'
+import { CampaignCountdown } from './CampaignCountdown.tsx'
 import { announcementUrl, type StudentEvent } from './studentEvents.ts'
 import {
   campaignScheduleUrl, programCourseParticipation, reasonForContext, usesStarterProfile,
@@ -35,9 +36,12 @@ export function Campaign({ state, courses, onChoice }: {
         <Text color="catalog.muted" fontSize="sm">
           Просмотр с 14 декабря 10:50. Волны 15 и 18 декабря, 10:50–23:59 мск.
         </Text>
-        <Link href={campaignScheduleUrl} target="_blank" rel="noreferrer" color="hse.fg"
-          alignSelf="start" display="inline-flex" alignItems="center" minH="11" fontSize="sm" textDecoration="underline"
-        >График выбора дисциплин</Link>
+        <Flex align="center" justify="space-between" wrap="wrap" gapX="3">
+          <CampaignCountdown />
+          <Link href={campaignScheduleUrl} target="_blank" rel="noreferrer" color="hse.fg"
+            display="inline-flex" alignItems="center" minH="11" fontSize="sm" textDecoration="underline"
+          >График выбора дисциплин</Link>
+        </Flex>
       </Stack>
       {courses.length > 0 && (
         <Stack gap="0" pb={{ base: '2', md: '3' }}>

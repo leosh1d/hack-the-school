@@ -17,6 +17,7 @@ async function start(page: Page) {
 }
 
 async function openFeed(page: Page, goals = '') {
+  await page.clock.setFixedTime(new Date('2026-11-29T12:00:00+03:00'))
   await start(page)
   await button(page, 'Пропустить').click()
   await expect(heading(page, 'Какие у тебя карьерные цели?')).toBeFocused()
@@ -50,6 +51,7 @@ const agentCourseName = 'Разработка ИИ-агентов с Python: а�
 
 test('лента официальных событий и кампания факультативов', async ({ page, isMobile }) => {
   await openFeed(page)
+  await expect(page.getByRole('timer', { name: 'До первой волны' })).toHaveText(/15д 22ч/)
   const nav = page.getByRole('navigation', { name: 'Разделы' })
   await expect(nav.getByRole('link')).toHaveCount(2)
   await expect(page.getByText('Навигатор', { exact: true })).toHaveCount(0)
@@ -69,7 +71,7 @@ test('лента официальных событий и кампания фа�
   if (isMobile) {
     const first = page.getByRole('article').first()
     const composer = (await page.getByRole('region', { name: 'Поиск по активностям' }).boundingBox())!
-    for (const element of [first.getByRole('heading'), first.locator('time')]) {
+    for (const element of [first.getByRole('heading', { level: 3 }), first.locator('time')]) {
       const bound = (await element.boundingBox())!
       expect(bound.y).toBeGreaterThanOrEqual(0)
       expect(bound.y + bound.height).toBeLessThanOrEqual(composer.y)
