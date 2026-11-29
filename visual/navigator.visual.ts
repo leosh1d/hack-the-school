@@ -151,10 +151,20 @@ test('нижний поиск на узком экране оставляет п
   await expect(lens).toHaveCSS('backdrop-filter', /^blur\(8px\)/)
   const composer = page.getByRole('region', { name: 'Поиск по активностям' })
   const navigation = page.getByRole('navigation', { name: 'Разделы' })
-  const backdrop = page.locator('header > [aria-hidden="true"]')
-  await expect(backdrop).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.16)')
-  await expect(backdrop).toHaveCSS('background-image', 'none')
-  await expect(backdrop).toHaveCSS('backdrop-filter', 'blur(18px)')
+  const topFade = page.locator('[data-edge-blur="top"]')
+  const bottomFade = page.locator('[data-edge-blur="bottom"]')
+  for (const fade of [topFade, bottomFade]) {
+    await expect(fade).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.16)')
+    await expect(fade).toHaveCSS('background-image', 'none')
+    await expect(fade).toHaveCSS('backdrop-filter', 'blur(18px)')
+    await expect(fade).toHaveCSS('pointer-events', 'none')
+    const bounds = (await fade.boundingBox())!
+    expect(bounds.width).toBe(320)
+    expect(bounds.height).toBeGreaterThanOrEqual(96)
+  }
+  expect((await bottomFade.boundingBox())!.y + (await bottomFade.boundingBox())!.height).toBe(610)
+  await expect(topFade).toHaveCSS('mask-image', /to bottom|linear-gradient\(rgb/)
+  await expect(bottomFade).toHaveCSS('mask-image', /to top/)
   const firstPosition = (await navigation.boundingBox())!
   await expect(search).toBeInViewport({ ratio: 1 })
   await page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
@@ -176,6 +186,8 @@ test('нижний поиск на узком экране оставляет п
   await expect(page.getByText('В анонсах нет совпадений по этому запросу.')).toBeVisible()
   await button(page, 'Свернуть ответ').click()
   await expect(search).toBeFocused()
+  await link(page, 'Курсы').click()
+  await expect(bottomFade).toHaveCount(0)
 })
 
 test('каталог курсов других ОП показывает программу и условие посещения', async ({ page }) => {

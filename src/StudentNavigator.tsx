@@ -18,14 +18,26 @@ const navigation = {
   '#/profile': { label: 'Профиль', icon: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM5 20v-1a7 5 0 0 1 14 0v1' },
 } as const
 
+function NavigatorEdgeBlur({ edge }: { edge: 'top' | 'bottom' }) {
+  const atTop = edge === 'top'
+  const inset = atTop ? 'safe-area-inset-top' : 'safe-area-inset-bottom'
+  return (
+    <Box aria-hidden="true" data-edge-blur={edge} position={atTop ? 'absolute' : 'fixed'}
+      insetInline="0" top={atTop ? '0' : undefined} bottom={atTop ? undefined : '0'} zIndex={atTop ? undefined : 'docked'}
+      h={{ base: `calc(6rem + env(${inset}))`, md: `calc(7rem + env(${inset}))` }}
+      pointerEvents="none" bg="whiteAlpha.300" backdropFilter="blur(18px)"
+      maskImage={`linear-gradient(to ${atTop ? 'bottom' : 'top'}, black 15%, transparent 100%)`}
+    />
+  )
+}
+
 function NavigatorNavigation({ route }: { route: keyof typeof navigation }) {
   const left = route === '#/home' ? '#/profile' : '#/home'
   const right = route === '#/courses' ? '#/profile' : '#/courses'
 
   return (
     <Box as="header" position="sticky" top="0" zIndex="sticky">
-      <Box aria-hidden="true" position="absolute" inset="0" pointerEvents="none"
-        bg="whiteAlpha.300" backdropFilter="blur(18px)" maskImage="linear-gradient(black 25%, transparent 100%)" />
+      <NavigatorEdgeBlur edge="top" />
       <Container as="nav" aria-label="Разделы" maxW="52rem" px={{ base: '4', md: '6' }}
         pt="max(0.375rem, env(safe-area-inset-top))" pb="1" position="relative" display="flex" justifyContent="space-between"
       >
@@ -139,6 +151,7 @@ function EventFeed({ state, courses, headingRef, onCourse, onEvent }: {
           }} />)}
         </Stack>
       </Stack>
+      <NavigatorEdgeBlur edge="bottom" />
       <ActivitySearch />
     </Stack>
   )
