@@ -111,7 +111,13 @@ export function ActivitySearch() {
       )}
       <chakra.form onSubmit={submit} w="full" maxW={loading || answer ? 'full' : '14rem'} mx="auto"
         _focusWithin={{ maxW: 'full' }}
-        _motionSafe={{ transition: 'max-width 200ms ease-out' }}
+        _motionSafe={{
+          transition: 'max-width 200ms ease-out',
+          _focusWithin: {
+            transitionDuration: '360ms',
+            transitionTimingFunction: 'linear(0, 0.48 14%, 0.8 30%, 1 48% 53%, 0.94 68%, 1 86%, 0.99 94%, 1)',
+          },
+        }}
         onMouseDown={event => {
           // Keep the dictation button under the pointer until the click completes.
           if (event.button === 0 && event.target instanceof Element && event.target.closest('button')) event.preventDefault()
