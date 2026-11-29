@@ -11,7 +11,9 @@ node_modules
 dist
 dist-ssr
 .vitest/
+test-results/
 *.local
+/.local/
 
 # Editor directories and files
 .vscode/*
