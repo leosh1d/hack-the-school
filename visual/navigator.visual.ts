@@ -150,6 +150,12 @@ test('нижний поиск на узком экране оставляет п
   await expect(lens).toHaveClass(/(?:^|\s)lg-glass(?:\s|$)/)
   await expect(lens).toHaveCSS('backdrop-filter', /^blur\(8px\)/)
   const composer = page.getByRole('region', { name: 'Поиск по активностям' })
+  const composerBounds = (await composer.boundingBox())!
+  const idle = (await lens.boundingBox())!
+  expect(idle.width).toBeLessThan(composerBounds.width)
+  expect(idle.x + idle.width / 2).toBeCloseTo(composerBounds.x + composerBounds.width / 2, 0)
+  await expect(search).toHaveAttribute('placeholder', 'Спроси о событиях')
+  await expect(composer.locator('form')).toHaveCSS('transition-duration', '0s')
   const navigation = page.getByRole('navigation', { name: 'Разделы' })
   const topFade = page.locator('[data-edge-blur="top"]')
   const bottomFade = page.locator('[data-edge-blur="bottom"]')
@@ -176,13 +182,15 @@ test('нижний поиск на узком экране оставляет п
     await expect(icon).toBeInViewport({ ratio: 1 })
     await icon.click({ trial: true })
   }
-  const lastAction = page.getByRole('article').last().getByRole('button', { name: 'Планирую', exact: true })
+  const lastEvent = page.getByRole('article').last()
+  const lastAction = lastEvent.getByRole('button', { name: 'Планирую', exact: true })
   const area = (await composer.boundingBox())!
   const action = (await lastAction.boundingBox())!
   expect(action.y + action.height).toBeLessThanOrEqual(area.y)
   await lastAction.click()
   await search.click()
   await expect(search).toBeFocused()
+  expect((await lens.boundingBox())!.width).toBe(composerBounds.width)
   await expect(lens).toHaveCSS('outline-style', 'none')
   await expect(search).toHaveCSS('outline-style', 'none')
   await expect(lens).toHaveCSS('border-color', 'rgba(0, 0, 0, 0.36)')
@@ -191,13 +199,29 @@ test('нижний поиск на узком экране оставляет п
   await expect(mic).toBeFocused()
   await expect(mic).toHaveCSS('outline-color', 'rgba(0, 0, 0, 0.64)')
   await expect(mic).toHaveCSS('outline-width', '2px')
+  expect((await lens.boundingBox())!.width).toBe(composerBounds.width)
   await mic.press('Shift+Tab')
   await expect(search).toBeFocused()
   await search.fill('Китайская каллиграфия')
+  await lastEvent.getByRole('button', { name: 'Убрать из планов' }).click()
+  expect((await lens.boundingBox())!.width).toBe(idle.width)
+  await expect(search).toHaveValue('Китайская каллиграфия')
+  await search.focus()
   await search.press('Enter')
   await expect(page.getByText('В анонсах нет совпадений по этому запросу.')).toBeVisible()
   await button(page, 'Свернуть ответ').click()
   await expect(search).toBeFocused()
+  expect((await lens.boundingBox())!.width).toBe(composerBounds.width)
+  await lastAction.click()
+  await page.evaluate(() => {
+    Object.defineProperty(globalThis, 'SpeechRecognition', {
+      configurable: true,
+      value: class { start() {} abort() {} },
+    })
+  })
+  await mic.click({ delay: 180 })
+  await expect(button(page, 'Остановить диктовку «Спросить об активностях»')).toBeFocused()
+  expect((await lens.boundingBox())!.width).toBe(composerBounds.width)
   await link(page, 'Курсы').click()
   await expect(bottomFade).toHaveCount(0)
 })

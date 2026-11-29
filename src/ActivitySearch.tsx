@@ -109,8 +109,18 @@ export function ActivitySearch() {
           ))}
         </Stack>
       )}
-      <chakra.form onSubmit={submit}>
-        <VoiceField label="Спросить об активностях" placeholder="Спроси о событии" hideLabel enterKeyHint="search" glass
+      <chakra.form onSubmit={submit} w="full" maxW={loading || answer ? 'full' : '14rem'} mx="auto"
+        _focusWithin={{ maxW: 'full' }}
+        _motionSafe={{ transition: 'max-width 200ms ease-out' }}
+        onMouseDown={event => {
+          // Keep the dictation button under the pointer until the click completes.
+          if (event.button === 0 && event.target instanceof Element && event.target.closest('button')) event.preventDefault()
+        }}
+        onClickCapture={event => {
+          if (event.target instanceof Element) event.target.closest('button')?.focus()
+        }}
+      >
+        <VoiceField label="Спросить об активностях" placeholder="Спроси о событиях" hideLabel enterKeyHint="search" glass
           value={input} setValue={setInput} maxLength={maxActivityQuestionLength} inputRef={inputRef} />
       </chakra.form>
     </Box>
